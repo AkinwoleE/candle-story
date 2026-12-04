@@ -1,5 +1,48 @@
 import { cached } from "./cache";
-import type { Candle, SellerRow } from "./types";
+import { formatStamp } from "./format";
+import type { Candle, MomentKind, SellerRow } from "./types";
+
+const PAD_SEC = 2 * 60 * 60;
+
+export interface SellerAnchor {
+  time: number;
+  kind: MomentKind | string;
+  title: string;
+}
+
+export interface SellerSlice {
+  fromSec: number;
+  toSec: number;
+  label: string;
+}
+
+/** Hours around the largest down candle and the drawdown start, clamped to the story window. */
+export function sellerSlices(moments: SellerAnchor[], fromSec: number, toSec: number): SellerSlice[] {
+  const anchors = moments.filter((moment) => moment.kind === "drop" || moment.kind === "drawdown");
+  const chosen = anchors.length ? anchors : moments.slice(0, 1);
+  if (!chosen.length) {
+    return [{ fromSec: Math.max(fromSec, toSec - PAD_SEC), toSec, label: "the end of the window" }];
+  }
+  const raw = chosen
+    .map((moment) => ({
+      fromSec: Math.max(fromSec, moment.time - PAD_SEC),
+      toSec: Math.min(toSec, moment.time + PAD_SEC),
+      label: moment.title,
+    }))
+    .filter((slice) => slice.toSec > slice.fromSec)
+    .sort((a, b) => a.fromSec - b.fromSec);
+  const merged: SellerSlice[] = [];
+  for (const slice of raw) {
+    const last = merged[merged.length - 1];
+    if (last && slice.fromSec <= last.toSec + 15 * 60) {
+      last.toSec = Math.max(last.toSec, slice.toSec);
+      if (!last.label.includes(slice.label)) last.label = `${last.label} and ${slice.label}`;
+    } else {
+      merged.push({ ...slice });
+    }
+  }
+  return merged.length ? merged : [{ fromSec: Math.max(fromSec, toSec - PAD_SEC), toSec, label: "the end of the window" }];
+}
 
 interface TokenAmount {
   tokenAmount?: string;
@@ -56,7 +99,13 @@ function priceAt(candles: Candle[], timeSec: number): number {
   return best.close;
 }
 
-export async function loadSellers(mint: string, fromMs: number, toMs: number, candles: Candle[]): Promise<{
+export async function loadSellers(
+  mint: string,
+  fromMs: number,
+  toMs: number,
+  candles: Candle[],
+  moments: SellerAnchor[] = [],
+): Promise<{
   rows: SellerRow[];
   note: string;
 }> {
@@ -67,13 +116,16 @@ export async function loadSellers(mint: string, fromMs: number, toMs: number, ca
 
   const fromSec = Math.floor(fromMs / 1000);
   const toSec = Math.floor(toMs / 1000);
-  const txs = await cached(`helius:${mint}:${fromSec}:${toSec}`, 60_000, () => fetchSwaps(mint, key, fromSec, toSec));
+  const slices = sellerSlices(moments, fromSec, toSec);
+  const sliceKey = slices.map((slice) => `${slice.fromSec}-${slice.toSec}`).join(",");
+  const txs = await cached(`helius:${mint}:${sliceKey}`, 60_000, () => fetchSliceSwaps(mint, key, slices));
 
-  const net = new Map<string, { sold: number; txCount: number }>();
+  const net = new Map<string, { sold: number; soldUsd: number; txCount: number }>();
 
   for (const tx of txs) {
     const when = tx.timestamp ?? 0;
     if (when && (when < fromSec || when > toSec)) continue;
+    const px = priceAt(candles, when || toSec);
     const soldThisTx = new Map<string, number>();
     const swap = tx.events?.swap;
     const inputs = swap?.tokenInputs ?? [];
@@ -101,8 +153,9 @@ export async function loadSellers(mint: string, fromMs: number, toMs: number, ca
       }
     }
     for (const [wallet, amount] of soldThisTx) {
-      const row = net.get(wallet) ?? { sold: 0, txCount: 0 };
+      const row = net.get(wallet) ?? { sold: 0, soldUsd: 0, txCount: 0 };
       row.sold += amount;
+      row.soldUsd += amount * px;
       row.txCount += 1;
       net.set(wallet, row);
     }
@@ -113,7 +166,7 @@ export async function loadSellers(mint: string, fromMs: number, toMs: number, ca
       wallet,
       sold: row.sold,
       txCount: row.txCount,
-      soldUsd: row.sold * priceAt(candles, toSec),
+      soldUsd: row.soldUsd,
     }))
     .filter((row) => row.sold > 0 && row.wallet.length > 20)
     .sort((a, b) => b.soldUsd - a.soldUsd)
@@ -126,48 +179,103 @@ export async function loadSellers(mint: string, fromMs: number, toMs: number, ca
       pctOfVolume: total ? (row.soldUsd / total) * 100 : 0,
     })),
     note: txs.length
-      ? `Parsed from ${txs.length} Helius swap transactions that touch this mint (capped sample). Shares are of that sell flow, valued at the CoinGecko close.`
-      : "Helius returned no swaps for this mint in the window.",
+      ? `Sampled ${txs.length} Helius swaps in ${sliceLabel(slices)}. Shares are of that sell flow, valued at the CoinGecko price nearest each swap.`
+      : `Helius returned no swaps in ${sliceLabel(slices)}.`,
   };
 }
 
-async function fetchSwaps(mint: string, key: string, fromSec: number, toSec: number): Promise<HeliusTx[]> {
-  const collected: HeliusTx[] = [];
-  let before: string | null = null;
-  for (let page = 0; page < 4; page++) {
-    const url = new URL(`https://mainnet.helius-rpc.com/v0/addresses/${mint}/transactions`);
-    url.searchParams.set("api-key", key);
-    url.searchParams.set("type", "SWAP");
-    url.searchParams.set("limit", "100");
-    url.searchParams.set("sort-order", "desc");
-    url.searchParams.set("gte-time", String(fromSec));
-    url.searchParams.set("lte-time", String(toSec));
-    if (before) url.searchParams.set("before-signature", before);
+function sliceLabel(slices: SellerSlice[]): string {
+  return slices
+    .map((slice) => `${slice.label} (${formatStamp(slice.fromSec * 1000)} – ${formatStamp(slice.toSec * 1000)})`)
+    .join("; ");
+}
 
-    const response = await fetch(url, { cache: "no-store" });
-    const payload = (await response.json().catch(() => null)) as unknown;
-    if (!response.ok) {
-      const message = typeof payload === "object" && payload && "error" in payload ? String((payload as { error: unknown }).error) : response.statusText;
-      throw new Error(`Helius ${response.status}: ${message}`.slice(0, 220));
+interface SignatureRow {
+  signature?: string;
+  blockTime?: number | null;
+}
+
+interface SignaturePage {
+  data?: SignatureRow[];
+  paginationToken?: string | null;
+}
+
+async function fetchSliceSwaps(mint: string, key: string, slices: SellerSlice[]): Promise<HeliusTx[]> {
+  const signatures = new Map<string, number>();
+  for (const slice of slices) {
+    const rows = await signaturesInSlice(mint, key, slice);
+    for (const row of rows) {
+      if (row.signature) signatures.set(row.signature, row.blockTime ?? 0);
     }
-    if (!Array.isArray(payload)) {
-      const record = payload as { signature?: string; error?: string; message?: string } | null;
-      if (record?.signature && record.signature !== before && page < 3) {
-        before = record.signature;
-        continue;
-      }
-      if (collected.length) break;
-      const message = record?.error || record?.message || "Helius returned an unexpected payload";
-      throw new Error(String(message).slice(0, 220));
-    }
-    const batch = payload as HeliusTx[];
-    if (!batch.length) break;
-    collected.push(...batch);
-    const last = batch[batch.length - 1]?.signature;
-    if (!last || last === before) break;
-    before = last;
-    const oldest = batch[batch.length - 1]?.timestamp ?? 0;
-    if (oldest && oldest < fromSec) break;
   }
-  return collected;
+  if (!signatures.size) return [];
+  return parseEnhanced(key, [...signatures.keys()]);
+}
+
+/**
+ * Land inside a time slice with an indexed blockTime filter, then page with
+ * paginationToken (the before-cursor) until the slice start (the until bound).
+ */
+async function signaturesInSlice(mint: string, key: string, slice: SellerSlice): Promise<SignatureRow[]> {
+  const collected: SignatureRow[] = [];
+  let paginationToken: string | undefined;
+  for (let page = 0; page < 2; page++) {
+    const config: Record<string, unknown> = {
+      transactionDetails: "signatures",
+      sortOrder: "desc",
+      limit: 100,
+      commitment: "finalized",
+      filters: {
+        blockTime: { gte: slice.fromSec, lte: slice.toSec },
+        status: "succeeded",
+      },
+    };
+    // paginationToken is the chronological before-cursor. blockTime.gte is the until bound.
+    if (paginationToken) config.paginationToken = paginationToken;
+    const result = await heliusRpc<SignaturePage>(key, "getTransactionsForAddress", [mint, config]);
+    const rows = result?.data ?? [];
+    if (!rows.length) break;
+    collected.push(...rows);
+    const oldest = rows[rows.length - 1];
+    if ((oldest?.blockTime ?? 0) > 0 && (oldest.blockTime ?? 0) < slice.fromSec) break;
+    if (!result.paginationToken || result.paginationToken === paginationToken) break;
+    paginationToken = result.paginationToken;
+  }
+  return collected.filter((row) => {
+    const when = row.blockTime ?? 0;
+    return row.signature && (!when || (when >= slice.fromSec && when <= slice.toSec));
+  });
+}
+
+async function heliusRpc<T>(key: string, method: string, params: unknown[]): Promise<T> {
+  const response = await fetch(`https://mainnet.helius-rpc.com/?api-key=${encodeURIComponent(key)}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: "candle-story", method, params }),
+    cache: "no-store",
+  });
+  const payload = (await response.json().catch(() => null)) as { result?: T; error?: { message?: string } } | null;
+  if (!response.ok || !payload || payload.error) {
+    throw new Error(`Helius ${method} ${response.status}: ${payload?.error?.message ?? response.statusText}`.slice(0, 220));
+  }
+  return payload.result as T;
+}
+
+async function parseEnhanced(key: string, signatures: string[]): Promise<HeliusTx[]> {
+  const parsed: HeliusTx[] = [];
+  for (let index = 0; index < signatures.length; index += 100) {
+    const response = await fetch(`https://mainnet.helius-rpc.com/v0/transactions?api-key=${encodeURIComponent(key)}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ transactions: signatures.slice(index, index + 100) }),
+      cache: "no-store",
+    });
+    const payload = (await response.json().catch(() => null)) as unknown;
+    if (!response.ok || !Array.isArray(payload)) {
+      const message = typeof payload === "object" && payload && "error" in payload ? String((payload as { error: unknown }).error) : response.statusText;
+      throw new Error(`Helius parse ${response.status}: ${message}`.slice(0, 220));
+    }
+    parsed.push(...(payload as HeliusTx[]));
+  }
+  return parsed;
 }

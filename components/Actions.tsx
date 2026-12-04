@@ -5,7 +5,7 @@ import { downloadBlob, slugFile } from "@/lib/export/download";
 import { renderCard, type CardKind, type CardSize } from "@/lib/export/cards";
 import type { Story } from "@/lib/types";
 
-export function Actions({ story, kind, blurb }: { story: Story; kind: CardKind; blurb: string }) {
+export function Actions({ story, kind, blurb, onExported }: { story: Story; kind: CardKind; blurb: string; onExported?: () => void }) {
   const [note, setNote] = useState<string | null>(null);
 
   async function save(size: CardSize) {
@@ -15,6 +15,7 @@ export function Actions({ story, kind, blurb }: { story: Story; kind: CardKind; 
       const suffix = size === "square" ? "1080" : "1200x675";
       downloadBlob(blob, `${slugFile(story.token.symbol, story.window.preset)}-${kind}-${suffix}.png`);
       setNote("Saved");
+      onExported?.();
     } catch (error) {
       setNote(error instanceof Error ? error.message : "Export failed");
     }

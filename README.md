@@ -4,9 +4,25 @@ A one-page story of a crypto move, for creators and analysts.
 
 Search a token by name, symbol, or Solana mint, pick a window (24h, 7d, 30d, or custom), and Candle Story builds the desk: the headline numbers, an interactive chart with the turns marked, the largest net sellers on Solana, headlines from around the same time, and whether the baskets moved with it. Every section copies as text or downloads as a 1080×1080 or 1200×675 card. The chart also exports as a short 16:9 or 9:16 video. One click zips the lot.
 
+The desk plays like a case file. Headline figures count up. A Dump Score or Pump Score (Ripple, Wave, Swell, Tsunami) and a rank badge summarise how violent the window was. The chart is a tape: play or scrub through the marked turns, and each moment card unlocks as you reach it. A one-shot “guess the sharpest print” sits above the chart. Sellers are a whale board with identicons and size tiers. Headlines are a clue feed. Categories are a versus heat grid plus the overlay chart. A progress strip tracks “Story n/7 uncovered”. Exporting a card or video throws a short burst of confetti. Motion follows `prefers-reduced-motion`. The score is a reading of the tape, not a forecast and not a cause.
+
 Built for the Superteam Long Tail hackathon (CoinGecko + Solana), Analytics, Data & Media track.
 
 **Data by CoinGecko.** That credit is in the app, on every card, and on every video.
+
+## The case file
+
+| Piece | What it does |
+| --- | --- |
+| Count-up | Close, move, volume multiple, market cap, and distance from ATH animate in. |
+| Dump / Pump Score | 0–100 from the size of the move, the volume multiple, the path off the window high, and distance from ATH. Tiers: Ripple, Wave, Swell, Tsunami. Rank S–D. |
+| Playable tape | Play and a scrubber step through marked moments. Cards stay locked until the tape or a tap reaches them. |
+| Guess the sharpest print | Pick which marked candle moved the most, then the tape shows the answer. |
+| Whale board | Ranked sellers, identicon, Minnow / Dolphin / Whale / Leviathan, and the share-point gap to the leader. |
+| Clue feed | Headlines from around the same time, opened by hand or as the playhead passes them. |
+| Versus board | Heat cells for the token, the benchmark, the categories, and co-movers, above the overlay chart. |
+| Story progress | Seven sections, uncovered as you scroll, plus badges for playing the tape and exporting. |
+| Confetti | A short burst when a card, video, or zip is saved. Skipped when reduced motion is on. |
 
 ## Screenshots
 
@@ -46,7 +62,7 @@ Live mode calls the Pro API at `https://pro-api.coingecko.com/api/v3` with the h
 
 | Endpoint | What it feeds |
 | --- | --- |
-| `GET /search?query=` | Name and symbol search. Results are already ordered by market cap. |
+| `GET /search?query=` | Name and symbol search. A query that is already a CoinGecko id, such as `dogwifcoin`, is also loaded with `GET /coins/{id}`. |
 | `GET /coins/{id}` | Name, image, categories, ATH, and the Solana mint from `platforms.solana`. |
 | `GET /coins/solana/contract/{mint}` | Search by Solana mint address. |
 | `GET /coins/{id}/market_chart` | Price, market cap, and 24h volume for 24h / 7d / 30d, including the prior window used for the volume comparison. `precision=full` so small prices like BONK are not rounded away. |
@@ -65,16 +81,12 @@ Category lines on the overlay are the average of the normalised paths of the lar
 
 - A mint address in the search box is resolved with CoinGecko's contract endpoint (`/coins/solana/contract/{mint}`).
 - If the coin has `platforms.solana`, that mint is sent to Helius. Native SOL uses the wrapped SOL mint.
-- Top sellers come from Helius enhanced transaction history:
-
-  `GET https://mainnet.helius-rpc.com/v0/addresses/{mint}/transactions?api-key=…&type=SWAP&limit=100&sort-order=desc&gte-time=…&lte-time=…`
-
-  Pages follow `before-signature`, capped at four pages. A sell is a swap `tokenInput` of that mint (or, if the parser has no swap event, a net outflow on the mint). Wallets are aggregated, valued at the CoinGecko close, and ranked. The percent is their share of that parsed sell flow. Rows link to Solscan.
+- Top sellers are sampled around the marked turns, not from the newest page of the whole window. For a busy mint, 100 recent swaps can cover only a few minutes. Candle Story asks Helius `getTransactionsForAddress` for the two hours either side of the largest down candle and the drawdown start (`filters.blockTime`, paged with `paginationToken` until the slice starts), then parses those signatures with the enhanced transactions API. The whale board names the slice. A sell is a swap `tokenInput` of that mint (or, if the parser has no swap event, a net outflow). Shares are of that sampled sell flow. Rows link to Solscan.
 - If `HELIUS_API_KEY` is missing, or the token has no Solana mint, that section says so and the rest of the desk still renders.
 
 ## News and the post
 
-Headlines come from CoinGecko `/news` and, when `CRYPTOPANIC_API_KEY` is set, CryptoPanic. The client tries `https://cryptopanic.com/api/v1/posts/`, then `/api/free/v2/posts/`, then `/api/growth/v2/posts/`. Set `CRYPTOPANIC_API_BASE` to pin one. Items are kept if they fall inside the window or within 36 hours of it, and the copy always says they were published **around the same time**. They are context beside the move.
+Headlines come from CoinGecko `/news` and, when `CRYPTOPANIC_API_KEY` is set, CryptoPanic. The client tries `https://cryptopanic.com/api/v1/posts/`, then `/api/free/v2/posts/`, then `/api/growth/v2/posts/`. Set `CRYPTOPANIC_API_BASE` to pin one. The desk keeps headlines inside the window that sit closest to the marked turns, and it keeps the newest ones instead of the oldest eight. If the token itself has nothing in range, it widens the span, then falls back to Solana or meme-category headlines. The copy always says they were published **around the same time**. A missing CryptoPanic key is not reported as the reason the feed is empty.
 
 The X thread is a template filled from those numbers. If `OPENAI_API_KEY` is set, the server asks `gpt-4o-mini` (or `OPENAI_MODEL`) for a JSON thread and keeps it only when every post is short and the credit is present. Otherwise the template is used. The last line is always "Data by CoinGecko."
 

@@ -9,6 +9,7 @@ import {
   getMarketChartRange,
   getOhlc,
   getOhlcRange,
+  looksLikeCoinId,
   searchCoins,
   solanaMintOf,
   type CgCoin,
@@ -18,7 +19,8 @@ import {
 import { formatRangeLabel } from "./format";
 import { loadSellers } from "./helius";
 import { detectMoments } from "./moments";
-import { chartBlurb, headlineBlurb, movedBlurb, newsBlurb, sellersBlurb } from "./narrative";
+import { rankCategories } from "./categories";
+import { chartBlurb, describeMove, headlineBlurb, movedBlurb, newsBlurb, sellersBlurb } from "./narrative";
 import { loadNews } from "./news";
 import { ensureCredit, templatePost } from "./post";
 import { presetLabel, resolveWindow } from "./range";
@@ -40,6 +42,13 @@ async function resolveCoin(input: StoryQuery): Promise<CgCoin> {
     }
   }
   const query = input.q.trim();
+  if (looksLikeCoinId(query)) {
+    try {
+      return await getCoin(query.toLowerCase());
+    } catch (error) {
+      if (!(error instanceof CoinGeckoError) || error.status !== 404) throw error;
+    }
+  }
   if (isMint(query)) {
     try {
       return await getCoinByMint(query);
@@ -138,23 +147,6 @@ function pearson(a: number[], b: number[]): number | null {
   return num / Math.sqrt(da * db);
 }
 
-function sectorSentence(symbol: string, tokenPct: number, categories: CategoryMove[]): string {
-  const named = categories.filter((category) => category.changePct != null);
-  if (!named.length) {
-    return `Category market data didn't come back for ${symbol}, so this page can't separate a token-specific move from a sector-wide one.`;
-  }
-  const avg = named.reduce((sum, category) => sum + (category.changePct ?? 0), 0) / named.length;
-  const basket = named.map((category) => `${category.name} ${category.changePct!.toFixed(1)}%`).join(", ");
-  const gap = tokenPct - avg;
-  if (Math.abs(gap) <= 8) {
-    return `${symbol} ${tokenPct.toFixed(1)}% against ${basket}. The token and its baskets finished close together over the same window, the pattern of a sector-wide move. Read it beside the price, along with anything that printed around the same time.`;
-  }
-  if (Math.abs(tokenPct) > Math.abs(avg) + 8) {
-    return `${symbol} ${tokenPct.toFixed(1)}% against ${basket}. The token travelled further than the baskets over the same window, the pattern of a token-specific move. The baskets still moved. Treat the gap as context, along with headlines from around the same time.`;
-  }
-  return `${symbol} ${tokenPct.toFixed(1)}% against ${basket}. The overlay shows how they tracked each other. Keep headlines from around the same time in the context column.`;
-}
-
 async function maybeOpenAI(story: Story): Promise<Story["post"]> {
   const fallback = templatePost(story);
   const key = process.env.OPENAI_API_KEY;
@@ -250,7 +242,13 @@ export async function buildLiveStory(input: StoryQuery): Promise<Story> {
       error: error instanceof Error ? error.message : "Category data failed.",
     })),
     mint
-      ? loadSellers(mint, from, to, candles)
+      ? loadSellers(
+          mint,
+          from,
+          to,
+          candles,
+          moments.map((moment) => ({ time: moment.time, kind: moment.kind, title: moment.title })),
+        )
           .then((result) => ({
             status: "ready" as const,
             reason: result.note,
@@ -266,11 +264,14 @@ export async function buildLiveStory(input: StoryQuery): Promise<Story> {
           reason: "This token has no Solana mint on CoinGecko, so wallet-level sellers aren't available.",
           rows: [],
         }),
-    loadNews(coin.id, coin.symbol, from, to)
+    loadNews(coin.id, coin.symbol, from, to, {
+      momentTimes: moments.map((moment) => moment.time * 1000),
+      categoryNames: coin.categories ?? [],
+    })
       .then((result) => ({
         status: result.items.length ? ("ready" as const) : ("unavailable" as const),
         reason: result.items.length
-          ? "Headlines are placed beside the window. They printed around the same time. This desk does not treat them as a cause."
+          ? (result.note ?? "Headlines are placed beside the window. They printed around the same time. This desk does not treat them as a cause.")
           : result.warning,
         sourceLabel: result.sourceLabel,
         items: result.items,
@@ -291,14 +292,21 @@ export async function buildLiveStory(input: StoryQuery): Promise<Story> {
     : [];
 
   const overlay = alignOverlay(tokenNorm, benchNorm, categoriesResult.overlayCategories);
-  const categories = categoriesResult.categories.map((category) => ({
-    ...category,
-    correlation: correlationWith(tokenNorm, categoriesResult.overlayCategories[category.id]),
-  }));
+  const categories = rankCategories(
+    categoriesResult.categories.map((category) => ({
+      ...category,
+      correlation: correlationWith(tokenNorm, categoriesResult.overlayCategories[category.id]),
+    })),
+    { solana: Boolean(mint) },
+  );
 
-  const movedRead = categoriesResult.error
-    ? `${sectorSentence(coin.symbol.toUpperCase(), changePct, categories)} ${categoriesResult.error}`
-    : sectorSentence(coin.symbol.toUpperCase(), changePct, categories);
+  const movedRead = describeMove({
+    symbol: coin.symbol.toUpperCase(),
+    tokenPct: changePct,
+    benchmark: { symbol: benchmarkSymbol, changePct: benchmarkChange },
+    categories,
+  });
+  const movedWithNote = categoriesResult.error ? `${movedRead} ${categoriesResult.error}` : movedRead;
 
   const story: Story = {
     source: "live",
@@ -340,7 +348,7 @@ export async function buildLiveStory(input: StoryQuery): Promise<Story> {
       benchmark: { id: benchmarkId, symbol: benchmarkSymbol, changePct: benchmarkChange },
       categories,
       overlay,
-      read: movedRead,
+      read: movedWithNote,
     },
     post: { engine: "template", caption: "", thread: [] },
     blurbs: { headline: "", chart: "", sellers: "", news: "", moved: "" },
@@ -433,11 +441,13 @@ async function loadCategories(
     return { categories: [], overlayCategories: {}, error: "CoinGecko lists no categories for this token." };
   }
   const all = await getCategories();
-  const matched = names
-    .map((name) => all.find((category) => category.name.toLowerCase() === name.toLowerCase()))
-    .filter((category): category is NonNullable<typeof category> => Boolean(category))
-    .sort((a, b) => (b.market_cap ?? 0) - (a.market_cap ?? 0))
-    .slice(0, 3);
+  const solana = Boolean(coin.platforms?.solana || coin.detail_platforms?.solana?.contract_address);
+  const matched = rankCategories(
+    names
+      .map((name) => all.find((category) => category.name.toLowerCase() === name.toLowerCase()))
+      .filter((category): category is NonNullable<typeof category> => Boolean(category)),
+    { solana },
+  ).slice(0, 3);
 
   if (!matched.length) {
     return {
