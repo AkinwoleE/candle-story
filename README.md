@@ -4,9 +4,25 @@ A one-page story of a crypto move, for creators and analysts.
 
 Search a token by name, symbol, or Solana mint, pick a window (24h, 7d, 30d, or custom), and Candle Story builds the desk: the headline numbers, an interactive chart with the turns marked, the largest net sellers on Solana, headlines from around the same time, and whether the baskets moved with it. Every section copies as text or downloads as a 1080×1080 or 1200×675 card. The chart also exports as a short 16:9 or 9:16 video. One click zips the lot.
 
+The desk plays like a case file. Headline figures count up. A Dump Score or Pump Score (Ripple, Wave, Swell, Tsunami) and a rank badge summarise how violent the window was. The chart is a tape: play or scrub through the marked turns, and each moment card unlocks as you reach it. A one-shot “guess the sharpest print” sits above the chart. Sellers are a whale board with identicons and size tiers. Headlines are a clue feed. Categories are a versus heat grid plus the overlay chart. A progress strip tracks “Story n/7 uncovered”. Exporting a card or video throws a short burst of confetti. Motion follows `prefers-reduced-motion`. The score is a reading of the tape, not a forecast and not a cause.
+
 Built for the Superteam Long Tail hackathon (CoinGecko + Solana), Analytics, Data & Media track.
 
 **Data by CoinGecko.** That credit is in the app, on every card, and on every video.
+
+## The case file
+
+| Piece | What it does |
+| --- | --- |
+| Count-up | Close, move, volume multiple, market cap, and distance from ATH animate in. |
+| Dump / Pump Score | 0–100 from the size of the move, the volume multiple, the path off the window high, and distance from ATH. Tiers: Ripple, Wave, Swell, Tsunami. Rank S–D. |
+| Playable tape | Play and a scrubber step through marked moments. Cards stay locked until the tape or a tap reaches them. |
+| Guess the sharpest print | Pick which marked candle moved the most, then the tape shows the answer. |
+| Whale board | Ranked sellers, identicon, Minnow / Dolphin / Whale / Leviathan, and the share-point gap to the leader. |
+| Clue feed | Headlines from around the same time, opened by hand or as the playhead passes them. |
+| Versus board | Heat cells for the token, the benchmark, the categories, and co-movers, above the overlay chart. |
+| Story progress | Seven sections, uncovered as you scroll, plus badges for playing the tape and exporting. |
+| Confetti | A short burst when a card, video, or zip is saved. Skipped when reduced motion is on. |
 
 ## Screenshots
 

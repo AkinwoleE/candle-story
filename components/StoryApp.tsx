@@ -1,14 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { MotionConfig } from "framer-motion";
 import JSZip from "jszip";
 import { Actions } from "@/components/Actions";
 import { OverlayChart } from "@/components/OverlayChart";
 import { PriceChart } from "@/components/PriceChart";
+import { ClueFeed } from "@/components/play/ClueFeed";
+import { Confetti } from "@/components/play/Confetti";
+import { CountUp } from "@/components/play/CountUp";
+import { GuessTrigger } from "@/components/play/GuessTrigger";
+import { HeatGrid } from "@/components/play/HeatGrid";
+import { ScoreGauge } from "@/components/play/ScoreGauge";
+import { StoryProgress } from "@/components/play/StoryProgress";
+import { Timeline } from "@/components/play/Timeline";
+import { WhaleBoard } from "@/components/play/WhaleBoard";
 import { downloadBlob, slugFile } from "@/lib/export/download";
 import { renderCard, type CardKind } from "@/lib/export/cards";
 import { recordStory, videoSize, type Aspect } from "@/lib/export/video";
-import { formatCompact, formatMultiple, formatPct, formatPrice, formatStamp, shortWallet } from "@/lib/format";
+import { formatCompact, formatMultiple, formatPct, formatPrice, shortWallet } from "@/lib/format";
+import { scoreMove } from "@/lib/score";
 import type { RangePreset, SearchHit, Story } from "@/lib/types";
 
 const RANGES: RangePreset[] = ["24h", "7d", "30d", "custom"];
@@ -29,6 +40,11 @@ export function StoryApp() {
   const [focusNonce, setFocusNonce] = useState(0);
   const [video, setVideo] = useState<{ aspect: Aspect; progress: number; error?: string } | null>(null);
   const [zipping, setZipping] = useState<string | null>(null);
+  const [burst, setBurst] = useState(0);
+
+  function celebrate() {
+    setBurst((count) => count + 1);
+  }
 
   async function loadStory(next?: { q?: string; id?: string | null; range?: RangePreset }) {
     const q = (next?.q ?? query).trim();
@@ -104,6 +120,7 @@ export function StoryApp() {
     try {
       const result = await recordStory(canvas, story, (progress) => setVideo({ aspect, progress }));
       downloadBlob(result.blob, `${slugFile(story.token.symbol, story.window.preset)}-${aspect === "16:9" ? "16x9" : "9x16"}.${result.ext}`);
+      celebrate();
       setVideo(null);
     } catch (err) {
       setVideo({ aspect, progress: 0, error: err instanceof Error ? err.message : "Recording failed." });
@@ -142,6 +159,7 @@ export function StoryApp() {
       setZipping("Packing zip…");
       const archive = await zip.generateAsync({ type: "blob" });
       downloadBlob(archive, `${slugFile(story.token.symbol, story.window.preset)}-candle-story.zip`);
+      celebrate();
       setVideo(null);
       setZipping(null);
     } catch (err) {
@@ -153,10 +171,12 @@ export function StoryApp() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+      <Confetti burst={burst} />
       <header className="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
         <div>
-          <p className="font-mono text-[11px] tracking-[0.28em] text-gold uppercase">Analytics desk</p>
+          <p className="font-mono text-[11px] tracking-[0.28em] text-neon uppercase">Case file · analytics desk</p>
           <h1 className="mt-3 font-serif text-5xl leading-none text-ink sm:text-7xl">Candle Story</h1>
           <p className="mt-4 max-w-xl text-base text-muted sm:text-lg">
             Search a token and a window. Get the move on one page: price, the turns, who sold, what printed around the same time, and whether the basket moved too.
@@ -253,7 +273,7 @@ export function StoryApp() {
       ) : null}
       {error ? <p className="mt-4 rounded-2xl border border-down/40 bg-down/10 px-4 py-3 text-sm text-down">{error}</p> : null}
 
-      {story ? <Desk story={story} selectedId={selectedId} selected={selected} focusNonce={focusNonce} categories={categories} onSelect={(id) => { setSelectedId(id); setFocusNonce((n) => n + 1); }} onVideo={saveVideo} onZip={exportAll} zipping={zipping} /> : null}
+      {story ? <Desk story={story} selectedId={selectedId} selected={selected} focusNonce={focusNonce} categories={categories} burst={burst} onSelect={(id) => { setSelectedId(id); setFocusNonce((n) => n + 1); }} onVideo={saveVideo} onZip={exportAll} onExported={celebrate} zipping={zipping} /> : null}
 
       {video ? (
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Video export">
@@ -275,6 +295,7 @@ export function StoryApp() {
         </div>
       ) : null}
     </div>
+    </MotionConfig>
   );
 }
 
@@ -284,9 +305,11 @@ function Desk({
   selected,
   focusNonce,
   categories,
+  burst,
   onSelect,
   onVideo,
   onZip,
+  onExported,
   zipping,
 }: {
   story: Story;
@@ -294,37 +317,151 @@ function Desk({
   selected: Story["moments"][number] | null;
   focusNonce: number;
   categories: { id: string; name: string }[];
+  burst: number;
   onSelect: (id: string) => void;
   onVideo: (aspect: Aspect) => void;
   onZip: () => void;
+  onExported: () => void;
   zipping: string | null;
 }) {
   const down = story.headline.changePct < 0;
+  const score = useMemo(
+    () =>
+      scoreMove({
+        changePct: story.headline.changePct,
+        volumeRatio: story.headline.volumeRatio,
+        highToEndPct: story.headline.highToEndPct,
+        athDistancePct: story.headline.athDistancePct,
+      }),
+    [story],
+  );
+  const [unlocked, setUnlocked] = useState<Set<string>>(() => new Set(story.moments[0] ? [story.moments[0].id] : []));
+  const [playing, setPlaying] = useState(false);
+  const [seen, setSeen] = useState<Set<string>>(() => new Set(["headline"]));
+  const [badges, setBadges] = useState<string[]>([]);
+
+  function addBadge(label: string) {
+    setBadges((current) => (current.includes(label) ? current : [...current, label]));
+  }
+
+  function openTurn(id: string) {
+    setUnlocked((current) => {
+      const next = new Set(current);
+      next.add(id);
+      return next;
+    });
+    onSelect(id);
+  }
+
+  useEffect(() => {
+    setUnlocked(new Set(story.moments[0] ? [story.moments[0].id] : []));
+    setPlaying(false);
+    setSeen(new Set(["headline"]));
+    setBadges([]);
+  }, [story.token.id, story.window.from, story.window.to]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setInterval(() => {
+      const moments = story.moments;
+      if (!moments.length) {
+        setPlaying(false);
+        return;
+      }
+      const index = Math.max(0, moments.findIndex((moment) => moment.id === selectedId));
+      if (index >= moments.length - 1) {
+        setPlaying(false);
+        addBadge("Tape played");
+        return;
+      }
+      const next = moments[index + 1];
+      setUnlocked((current) => new Set(current).add(next.id));
+      onSelect(next.id);
+    }, 1600);
+    return () => window.clearInterval(timer);
+  }, [playing, selectedId, story.moments, onSelect]);
+
+  useEffect(() => {
+    if (story.moments.length > 0 && unlocked.size >= story.moments.length) addBadge("All turns open");
+  }, [unlocked, story.moments.length]);
+
+  useEffect(() => {
+    if (burst) addBadge("Export landed");
+  }, [burst]);
+
+  useEffect(() => {
+    const ids = ["headline", "chart", "sellers", "news", "moved", "post", "export"];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setSeen((current) => {
+          const next = new Set(current);
+          for (const entry of entries) {
+            if (entry.isIntersecting && entry.target.id) next.add(entry.target.id);
+          }
+          return next.size === current.size ? current : next;
+        });
+      },
+      { threshold: 0.35 },
+    );
+    for (const id of ids) {
+      const node = document.getElementById(id);
+      if (node) observer.observe(node);
+    }
+    return () => observer.disconnect();
+  }, [story.token.id, story.window.from]);
+
+  const heatCells = [
+    {
+      id: story.movedWith.benchmark.id,
+      label: story.movedWith.benchmark.symbol,
+      changePct: story.movedWith.benchmark.changePct,
+      hint: "benchmark",
+    },
+    ...story.movedWith.categories.map((category) => ({
+      id: category.id,
+      label: category.name,
+      changePct: category.changePct,
+      hint: category.correlation != null ? `r ${category.correlation.toFixed(2)}` : undefined,
+    })),
+    ...story.movedWith.categories.flatMap((category) =>
+      category.peers.slice(0, 2).map((peer) => ({
+        id: `${category.id}-${peer.id}`,
+        label: peer.symbol,
+        changePct: peer.changePct,
+        hint: category.name,
+      })),
+    ),
+  ];
+
   return (
-    <main className="mt-8 space-y-6">
-      <section id="headline" className="desk-card p-6 sm:p-8">
+    <main className="mt-4 space-y-6">
+      <StoryProgress seen={seen} badges={badges} />
+      <section id="headline" className="desk-card play-card p-6 sm:p-8">
         <p className="font-mono text-[11px] tracking-[0.22em] text-gold uppercase">{story.window.label}</p>
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+        <div className="mt-4 grid items-end gap-6 lg:grid-cols-[1.3fr_0.7fr]">
           <div>
             <h2 className="font-serif text-5xl leading-none sm:text-6xl">
               {story.token.symbol}{" "}
-              <span className={down ? "text-down" : "text-up"}>{formatPct(story.headline.changePct)}</span>
+              <span className={down ? "text-down" : "text-up"}>
+                <CountUp value={story.headline.changePct} format={formatPct} />
+              </span>
             </h2>
             <p className="mt-3 text-muted">
               {story.token.name}
               {story.token.mint ? <span className="ml-2 font-mono text-xs text-faint">{shortWallet(story.token.mint)}</span> : null}
             </p>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted sm:text-base">{story.blurbs.headline}</p>
           </div>
-          <p className="max-w-xl text-sm leading-relaxed text-muted sm:text-base">{story.blurbs.headline}</p>
+          <ScoreGauge score={score} />
         </div>
         <dl className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-5">
-          <Stat label="Close" value={formatPrice(story.headline.price)} />
-          <Stat label="Open of window" value={formatPrice(story.headline.priceStart)} />
-          <Stat label="Vol vs prior" value={formatMultiple(story.headline.volumeRatio)} detail={formatCompact(story.headline.volume)} />
-          <Stat label="Market cap" value={formatCompact(story.headline.marketCap)} />
-          <Stat label="From ATH" value={formatPct(story.headline.athDistancePct)} detail={formatPrice(story.headline.ath)} />
+          <Stat label="Close" value={<CountUp value={story.headline.price} format={formatPrice} />} />
+          <Stat label="Open of window" value={<CountUp value={story.headline.priceStart} format={formatPrice} />} />
+          <Stat label="Vol vs prior" value={<CountUp value={story.headline.volumeRatio ?? 0} format={(value) => formatMultiple(story.headline.volumeRatio == null ? null : value)} />} detail={formatCompact(story.headline.volume)} />
+          <Stat label="Market cap" value={<CountUp value={story.headline.marketCap} format={formatCompact} />} />
+          <Stat label="From ATH" value={<CountUp value={story.headline.athDistancePct} format={formatPct} />} detail={formatPrice(story.headline.ath)} />
         </dl>
-        <Actions story={story} kind="headline" blurb={story.blurbs.headline} />
+        <Actions story={story} kind="headline" blurb={story.blurbs.headline} onExported={onExported} />
       </section>
 
       <section id="chart" className="desk-card p-4 sm:p-6">
@@ -342,105 +479,59 @@ function Desk({
             </button>
           </div>
         </div>
+        <GuessTrigger moments={story.moments} />
         <PriceChart
           candles={story.candles}
           moments={story.moments}
           selectedId={selectedId}
           focusNonce={focusNonce}
-          onSelect={onSelect}
+          onSelect={openTurn}
         />
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {story.moments.map((moment) => (
-            <button
-              key={moment.id}
-              type="button"
-              onClick={() => onSelect(moment.id)}
-              className={`rounded-2xl border px-4 py-3 text-left ${selectedId === moment.id ? "border-gold bg-gold/10" : "border-line hover:border-gold/50"}`}
-            >
-              <span className="font-mono text-[11px] tracking-widest text-gold uppercase">{moment.title}</span>
-              <span className="mt-1 block text-sm text-ink">{formatStamp(moment.time * 1000)}</span>
-              <span className="mt-1 block text-sm text-muted">{moment.detail}</span>
-            </button>
-          ))}
-        </div>
-        {selected ? <p className="mt-3 px-1 text-sm text-muted">Focused: {selected.title}. {selected.detail}</p> : null}
+        <Timeline
+          moments={story.moments}
+          selectedId={selectedId}
+          unlocked={unlocked}
+          playing={playing}
+          onToggle={() => {
+            if (!playing && story.moments[0] && !selectedId) openTurn(story.moments[0].id);
+            setPlaying((current) => !current);
+          }}
+          onPick={openTurn}
+        />
+        {selected && unlocked.has(selected.id) ? <p className="mt-3 px-1 text-sm text-muted">Focused: {selected.title}. {selected.detail}</p> : null}
         <div className="px-2">
-          <Actions story={story} kind="chart" blurb={story.blurbs.chart} />
+          <Actions story={story} kind="chart" blurb={story.blurbs.chart} onExported={onExported} />
         </div>
       </section>
 
-      <section id="sellers" className="desk-card p-6 sm:p-8">
-        <h2 className="font-serif text-3xl">Top sellers</h2>
+      <section id="sellers" className="desk-card play-card p-6 sm:p-8">
+        <h2 className="font-serif text-3xl">Whale board</h2>
         <p className="mt-2 max-w-3xl text-sm text-muted">
-          {story.sellers.reason} {story.token.chain === "solana" ? "Wallets link to Solscan." : ""} Shares are of the parsed sell flow, not a claim about the whole market.
+          {story.sellers.reason} {story.token.chain === "solana" ? "Wallets link to Solscan." : ""} Tiers follow share of the parsed sell flow. The arrow is the gap to the leader, not a claim about a prior rank.
         </p>
-        {story.sellers.rows.length ? (
-          <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="font-mono text-[11px] tracking-widest text-faint uppercase">
-                <tr>
-                  <th className="py-2 pr-3 font-normal">Wallet</th>
-                  <th className="py-2 pr-3 font-normal">Sold</th>
-                  <th className="py-2 pr-3 font-normal">USD</th>
-                  <th className="py-2 pr-3 font-normal">% of volume</th>
-                  <th className="py-2 font-normal">Swaps</th>
-                </tr>
-              </thead>
-              <tbody>
-                {story.sellers.rows.map((row) => (
-                  <tr key={row.wallet} className="border-t border-line">
-                    <td className="py-3 pr-3">
-                      <a className="font-mono text-gold underline-offset-4 hover:underline" href={`https://solscan.io/account/${row.wallet}`} target="_blank" rel="noreferrer">
-                        {shortWallet(row.wallet)}
-                      </a>
-                    </td>
-                    <td className="py-3 pr-3 font-mono">{formatCompact(row.sold).replace("$", "")}</td>
-                    <td className="py-3 pr-3 font-mono text-down">{formatCompact(row.soldUsd)}</td>
-                    <td className="py-3 pr-3 font-mono">{row.pctOfVolume.toFixed(1)}%</td>
-                    <td className="py-3 font-mono">{row.txCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="mt-5 text-ink">{story.sellers.reason}</p>
-        )}
-        <Actions story={story} kind="sellers" blurb={story.blurbs.sellers} />
+        {story.sellers.rows.length ? <WhaleBoard rows={story.sellers.rows} /> : <p className="mt-5 text-ink">{story.sellers.reason}</p>}
+        <Actions story={story} kind="sellers" blurb={story.blurbs.sellers} onExported={onExported} />
       </section>
 
-      <section id="news" className="desk-card p-6 sm:p-8">
-        <h2 className="font-serif text-3xl">Around the same time</h2>
+      <section id="news" className="desk-card play-card p-6 sm:p-8">
+        <h2 className="font-serif text-3xl">Clue feed</h2>
         <p className="mt-2 max-w-3xl text-sm text-muted">
-          Headlines that published in or near this window. They sit beside the move. {story.news.sourceLabel ? `Source: ${story.news.sourceLabel}.` : ""} {story.news.reason}
+          Headlines from around the same time, sealed until you open them or the tape reaches their hour. They sit beside the move. {story.news.sourceLabel ? `Source: ${story.news.sourceLabel}.` : ""} {story.news.reason}
         </p>
-        <ol className="mt-6 space-y-4 border-l border-line pl-5">
-          {story.news.items.map((item) => (
-            <li key={`${item.publishedAt}-${item.title}`} className="relative">
-              <span className="absolute top-1.5 -left-[23px] h-2.5 w-2.5 rounded-full bg-gold" />
-              <p className="font-mono text-[11px] tracking-widest text-faint uppercase">
-                {formatStamp(item.publishedAt)} · {item.placement === "inside" ? "inside the window" : "near the window"} · {item.source}
-              </p>
-              {item.url ? (
-                <a href={item.url} target="_blank" rel="noreferrer" className="mt-1 block font-serif text-xl text-ink hover:text-gold">
-                  {item.title}
-                </a>
-              ) : (
-                <p className="mt-1 font-serif text-xl">{item.title}</p>
-              )}
-            </li>
-          ))}
-        </ol>
-        {!story.news.items.length ? <p className="mt-4 text-ink">{story.news.reason}</p> : null}
-        <Actions story={story} kind="news" blurb={story.blurbs.news} />
+        {story.news.items.length ? <ClueFeed items={story.news.items} playhead={selected ? selected.time * 1000 : null} /> : <p className="mt-4 text-ink">{story.news.reason}</p>}
+        <Actions story={story} kind="news" blurb={story.blurbs.news} onExported={onExported} />
       </section>
 
-      <section id="moved" className="desk-card p-6 sm:p-8">
-        <h2 className="font-serif text-3xl">What moved with it</h2>
+      <section id="moved" className="desk-card play-card p-6 sm:p-8">
+        <h2 className="font-serif text-3xl">Versus board</h2>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted sm:text-base">{story.movedWith.read}</p>
         <p className="mt-2 font-mono text-xs text-faint">
           Benchmark {story.movedWith.benchmark.symbol} {formatPct(story.movedWith.benchmark.changePct)} over the same window. Lines are normalised to the open.
         </p>
+        <HeatGrid
+          token={{ id: story.token.id, label: story.token.symbol, changePct: story.headline.changePct, hint: "this tape" }}
+          cells={heatCells}
+        />
         <div className="mt-4">
           <OverlayChart points={story.movedWith.overlay} benchmark={story.movedWith.benchmark.symbol} categories={categories} />
         </div>
@@ -471,10 +562,10 @@ function Desk({
             </article>
           ))}
         </div>
-        <Actions story={story} kind="moved" blurb={story.blurbs.moved} />
+        <Actions story={story} kind="moved" blurb={story.blurbs.moved} onExported={onExported} />
       </section>
 
-      <section id="post" className="desk-card p-6 sm:p-8">
+      <section id="post" className="desk-card play-card p-6 sm:p-8">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2 className="font-serif text-3xl">Auto post</h2>
           <p className="font-mono text-[11px] tracking-widest text-faint uppercase">{story.post.engine === "openai" ? "Model draft" : "Template draft"}</p>
@@ -488,10 +579,10 @@ function Desk({
             </li>
           ))}
         </ol>
-        <Actions story={story} kind="post" blurb={story.post.thread.join("\n\n")} />
+        <Actions story={story} kind="post" blurb={story.post.thread.join("\n\n")} onExported={onExported} />
       </section>
 
-      <section id="export" className="desk-card p-6 sm:p-8">
+      <section id="export" className="desk-card play-card p-6 sm:p-8">
         <h2 className="font-serif text-3xl">Export all</h2>
         <p className="mt-2 max-w-2xl text-sm text-muted">
           One zip: every card in both sizes, the 16:9 and 9:16 videos, and the post as text. Recording runs in the browser and takes a few seconds. Data by CoinGecko is on every file.
@@ -509,7 +600,7 @@ function Desk({
   );
 }
 
-function Stat({ label, value, detail }: { label: string; value: string; detail?: string }) {
+function Stat({ label, value, detail }: { label: string; value: ReactNode; detail?: string }) {
   return (
     <div>
       <dt className="font-mono text-[11px] tracking-widest text-faint uppercase">{label}</dt>
