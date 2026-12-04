@@ -1,5 +1,113 @@
 # Candle Story
 
-A one-page story of a crypto move, for creators and analysts. Data by CoinGecko.
+A one-page story of a crypto move, for creators and analysts.
 
-The full desk (chart, cards, video, Solana sellers, news, and export) lands in the feature pull request. This branch is the Next.js base.
+Search a token by name, symbol, or Solana mint, pick a window (24h, 7d, 30d, or custom), and Candle Story builds the desk: the headline numbers, an interactive chart with the turns marked, the largest net sellers on Solana, headlines from around the same time, and whether the baskets moved with it. Every section copies as text or downloads as a 1080×1080 or 1200×675 card. The chart also exports as a short 16:9 or 9:16 video. One click zips the lot.
+
+Built for the Superteam Long Tail hackathon (CoinGecko + Solana), Analytics, Data & Media track.
+
+**Data by CoinGecko.** That credit is in the app, on every card, and on every video.
+
+## Screenshots
+
+Taken in sample mode (`MOCK_DATA` on, or no API key). The sample is a fixed BONK drawdown ending 10 Dec 2024 UTC. It is not a live print.
+
+![The desk, with the BONK headline](docs/screenshots/desk-desktop.png)
+
+![Price and volume, with the turns marked](docs/screenshots/chart.png)
+
+![Clicking a marker focuses that candle](docs/screenshots/chart-moment.png)
+
+![Largest net sellers](docs/screenshots/sellers.png)
+
+![Headlines from around the same time](docs/screenshots/news.png)
+
+![The token against its CoinGecko categories and SOL](docs/screenshots/moved.png)
+
+![The generated thread](docs/screenshots/post.png)
+
+![Mobile](docs/screenshots/mobile.png)
+
+The square card and the video, also from the sample desk:
+
+![1080 square headline card](docs/screenshots/card-headline.png)
+
+![Video, mid-draw, 16:9](docs/screenshots/video-frame.png)
+
+![Video end card](docs/screenshots/video-end.png)
+
+![Stories frame, 9:16](docs/screenshots/video-9x16.png)
+
+The full page is in [docs/screenshots/desk-full.png](docs/screenshots/desk-full.png). A zoomed chart is in [docs/screenshots/chart-zoom.png](docs/screenshots/chart-zoom.png).
+
+## How the CoinGecko API is used
+
+Live mode calls the Pro API at `https://pro-api.coingecko.com/api/v3` with the header `x-cg-pro-api-key`. The key stays on the server. Calls are cached in memory (about 60 seconds for market data, longer for search and the category list), deduped while in flight, and limited to four at a time.
+
+| Endpoint | What it feeds |
+| --- | --- |
+| `GET /search?query=` | Name and symbol search. Results are already ordered by market cap. |
+| `GET /coins/{id}` | Name, image, categories, ATH, and the Solana mint from `platforms.solana`. |
+| `GET /coins/solana/contract/{mint}` | Search by Solana mint address. |
+| `GET /coins/{id}/market_chart` | Price, market cap, and 24h volume for 24h / 7d / 30d, including the prior window used for the volume comparison. `precision=full` so small prices like BONK are not rounded away. |
+| `GET /coins/{id}/market_chart/range` | The same series for a custom window, extended backward by one window for the volume comparison. |
+| `GET /coins/{id}/ohlc` | Candles for the presets. `interval=hourly` on the Analyst plan, with a fallback to the market-chart closes if OHLC fails. |
+| `GET /coins/{id}/ohlc/range` | Candles for a custom window (`hourly` up to 31 days, otherwise `daily`). |
+| `GET /coins/categories` | Category market cap and the 24h market-cap change. Names on the coin are matched to these ids. |
+| `GET /coins/markets?category=` | The largest coins in each category, with 24h / 7d / 30d changes, for the co-movers and the cap-weighted basket. |
+| `GET /news?coin_id=&type=news` | Headlines for that coin. Analyst plan and above. |
+
+The headline is computed from the series, not from the spot ticker: close versus the open of the window, mean 24h volume versus the previous window of the same length, market cap at the close, and distance from the all-time high. CoinGecko's `total_volumes` field is the rolling 24h volume at each timestamp, so the chart labels it that way and does not sum it into a fake interval volume.
+
+Category lines on the overlay are the average of the normalised paths of the largest coins in that category. SOL (or BTC, when the token is SOL) is the benchmark. The write-up compares the token's move with the baskets over the same window. It does not claim a cause.
+
+## How Solana is used
+
+- A mint address in the search box is resolved with CoinGecko's contract endpoint (`/coins/solana/contract/{mint}`).
+- If the coin has `platforms.solana`, that mint is sent to Helius. Native SOL uses the wrapped SOL mint.
+- Top sellers come from Helius enhanced transaction history:
+
+  `GET https://mainnet.helius-rpc.com/v0/addresses/{mint}/transactions?api-key=…&type=SWAP&limit=100&sort-order=desc&gte-time=…&lte-time=…`
+
+  Pages follow `before-signature`, capped at four pages. A sell is a swap `tokenInput` of that mint (or, if the parser has no swap event, a net outflow on the mint). Wallets are aggregated, valued at the CoinGecko close, and ranked. The percent is their share of that parsed sell flow. Rows link to Solscan.
+- If `HELIUS_API_KEY` is missing, or the token has no Solana mint, that section says so and the rest of the desk still renders.
+
+## News and the post
+
+Headlines come from CoinGecko `/news` and, when `CRYPTOPANIC_API_KEY` is set, CryptoPanic. The client tries `https://cryptopanic.com/api/v1/posts/`, then `/api/free/v2/posts/`, then `/api/growth/v2/posts/`. Set `CRYPTOPANIC_API_BASE` to pin one. Items are kept if they fall inside the window or within 36 hours of it, and the copy always says they were published **around the same time**. They are context beside the move.
+
+The X thread is a template filled from those numbers. If `OPENAI_API_KEY` is set, the server asks `gpt-4o-mini` (or `OPENAI_MODEL`) for a JSON thread and keeps it only when every post is short and the credit is present. Otherwise the template is used. The last line is always "Data by CoinGecko."
+
+## Run it
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). With no keys, the app serves the sample desk and says so. `npm test` checks the moment finder, the sample story, and the video timeline. `npm run build` is the production build.
+
+Sample tokens: **BONK**, **WIF**, **POPCAT**, **SOL**, or their mints (`DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` is BONK).
+
+## Environment variables
+
+Set these on Vercel (or in `.env.local`). All of them are server-only. Do not prefix them with `NEXT_PUBLIC_`.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `COINGECKO_API_KEY` | For live prices | CoinGecko Pro key. Sent as `x-cg-pro-api-key`. Analyst plan covers OHLC range and `/news`. |
+| `HELIUS_API_KEY` | For live sellers | Helius key. Query param on the enhanced transactions API. |
+| `CRYPTOPANIC_API_KEY` | Optional | CryptoPanic `auth_token`. CoinGecko news still runs without it. |
+| `CRYPTOPANIC_API_BASE` | Optional | Override the CryptoPanic posts URL. |
+| `OPENAI_API_KEY` | Optional | Drafts the thread. Unset uses the template. |
+| `OPENAI_MODEL` | Optional | Defaults to `gpt-4o-mini`. |
+| `MOCK_DATA` | Optional | `1` forces the sample desk even if a CoinGecko key is present. Unset or `0` uses live data when `COINGECKO_API_KEY` is set, and the sample desk when it is not. |
+
+## What the video does
+
+Save 16:9 (1280×720, for X) or 9:16 (720×1280, for Stories). The browser draws the line across the window, holds on each marked turn with a caption, and ends on a card that says Data by CoinGecko. Recording uses `canvas.captureStream` and `MediaRecorder`, preferring MP4/H.264 and falling back to WebM when the browser cannot encode MP4. Export all zips both videos, both sizes of every card, and `post.txt`.
+
+## License
+
+[MIT](LICENSE).
