@@ -87,16 +87,21 @@ export function StoryApp() {
       setHits([]);
       return;
     }
+    const controller = new AbortController();
     const handle = window.setTimeout(async () => {
       try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+        const response = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         const payload = (await response.json()) as { hits?: SearchHit[] };
-        setHits(payload.hits ?? []);
-      } catch {
-        setHits([]);
+        if (!controller.signal.aborted) setHits(payload.hits ?? []);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        if (!controller.signal.aborted) setHits([]);
       }
-    }, 220);
-    return () => window.clearTimeout(handle);
+    }, 300);
+    return () => {
+      window.clearTimeout(handle);
+      controller.abort();
+    };
   }, [query]);
 
   const selected = story?.moments.find((moment) => moment.id === selectedId) ?? null;
@@ -516,9 +521,10 @@ function Desk({
       <section id="news" className="desk-card play-card p-6 sm:p-8">
         <h2 className="font-serif text-3xl">Clue feed</h2>
         <p className="mt-2 max-w-3xl text-sm text-muted">
-          Headlines from around the same time, sealed until you open them or the tape reaches their hour. They sit beside the move. {story.news.sourceLabel ? `Source: ${story.news.sourceLabel}.` : ""} {story.news.reason}
+          Headlines from around the same time, sealed until you open them or the tape reaches their hour. They sit beside the move. {story.news.sourceLabel ? `Source: ${story.news.sourceLabel}.` : ""}
         </p>
-        {story.news.items.length ? <ClueFeed items={story.news.items} playhead={selected ? selected.time * 1000 : null} /> : <p className="mt-4 text-ink">{story.news.reason}</p>}
+        {story.news.reason ? <p className="mt-2 max-w-3xl text-sm text-muted">{story.news.reason}</p> : null}
+        {story.news.items.length ? <ClueFeed items={story.news.items} playhead={selected ? selected.time * 1000 : null} /> : null}
         <Actions story={story} kind="news" blurb={story.blurbs.news} onExported={onExported} />
       </section>
 

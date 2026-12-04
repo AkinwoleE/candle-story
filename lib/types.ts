@@ -47,7 +47,7 @@ export interface NewsItem {
   url: string;
   source: string;
   publishedAt: number;
-  placement: "inside" | "near";
+  placement: "inside" | "near" | "wider" | "sector";
 }
 
 export interface PeerCoin {

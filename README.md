@@ -62,7 +62,7 @@ Live mode calls the Pro API at `https://pro-api.coingecko.com/api/v3` with the h
 
 | Endpoint | What it feeds |
 | --- | --- |
-| `GET /search?query=` | Name and symbol search. Results are already ordered by market cap. |
+| `GET /search?query=` | Name and symbol search. A query that is already a CoinGecko id, such as `dogwifcoin`, is also loaded with `GET /coins/{id}`. |
 | `GET /coins/{id}` | Name, image, categories, ATH, and the Solana mint from `platforms.solana`. |
 | `GET /coins/solana/contract/{mint}` | Search by Solana mint address. |
 | `GET /coins/{id}/market_chart` | Price, market cap, and 24h volume for 24h / 7d / 30d, including the prior window used for the volume comparison. `precision=full` so small prices like BONK are not rounded away. |
@@ -81,16 +81,12 @@ Category lines on the overlay are the average of the normalised paths of the lar
 
 - A mint address in the search box is resolved with CoinGecko's contract endpoint (`/coins/solana/contract/{mint}`).
 - If the coin has `platforms.solana`, that mint is sent to Helius. Native SOL uses the wrapped SOL mint.
-- Top sellers come from Helius enhanced transaction history:
-
-  `GET https://mainnet.helius-rpc.com/v0/addresses/{mint}/transactions?api-key=…&type=SWAP&limit=100&sort-order=desc&gte-time=…&lte-time=…`
-
-  Pages follow `before-signature`, capped at four pages. A sell is a swap `tokenInput` of that mint (or, if the parser has no swap event, a net outflow on the mint). Wallets are aggregated, valued at the CoinGecko close, and ranked. The percent is their share of that parsed sell flow. Rows link to Solscan.
+- Top sellers are sampled around the marked turns, not from the newest page of the whole window. For a busy mint, 100 recent swaps can cover only a few minutes. Candle Story asks Helius `getTransactionsForAddress` for the two hours either side of the largest down candle and the drawdown start (`filters.blockTime`, paged with `paginationToken` until the slice starts), then parses those signatures with the enhanced transactions API. The whale board names the slice. A sell is a swap `tokenInput` of that mint (or, if the parser has no swap event, a net outflow). Shares are of that sampled sell flow. Rows link to Solscan.
 - If `HELIUS_API_KEY` is missing, or the token has no Solana mint, that section says so and the rest of the desk still renders.
 
 ## News and the post
 
-Headlines come from CoinGecko `/news` and, when `CRYPTOPANIC_API_KEY` is set, CryptoPanic. The client tries `https://cryptopanic.com/api/v1/posts/`, then `/api/free/v2/posts/`, then `/api/growth/v2/posts/`. Set `CRYPTOPANIC_API_BASE` to pin one. Items are kept if they fall inside the window or within 36 hours of it, and the copy always says they were published **around the same time**. They are context beside the move.
+Headlines come from CoinGecko `/news` and, when `CRYPTOPANIC_API_KEY` is set, CryptoPanic. The client tries `https://cryptopanic.com/api/v1/posts/`, then `/api/free/v2/posts/`, then `/api/growth/v2/posts/`. Set `CRYPTOPANIC_API_BASE` to pin one. The desk keeps headlines inside the window that sit closest to the marked turns, and it keeps the newest ones instead of the oldest eight. If the token itself has nothing in range, it widens the span, then falls back to Solana or meme-category headlines. The copy always says they were published **around the same time**. A missing CryptoPanic key is not reported as the reason the feed is empty.
 
 The X thread is a template filled from those numbers. If `OPENAI_API_KEY` is set, the server asks `gpt-4o-mini` (or `OPENAI_MODEL`) for a JSON thread and keeps it only when every post is short and the credit is present. Otherwise the template is used. The last line is always "Data by CoinGecko."
 

@@ -5,6 +5,13 @@ import { motion, useReducedMotion } from "framer-motion";
 import { formatStamp } from "@/lib/format";
 import type { NewsItem } from "@/lib/types";
 
+function placementLabel(placement: NewsItem["placement"]): string {
+  if (placement === "inside") return "inside the window";
+  if (placement === "wider") return "wider span, around the same time";
+  if (placement === "sector") return "sector, around the same time";
+  return "near the window";
+}
+
 export function ClueFeed({ items, playhead }: { items: NewsItem[]; playhead: number | null }) {
   const reduce = useReducedMotion();
   const [open, setOpen] = useState<Set<number>>(() => new Set(items[0] ? [0] : []));
@@ -37,7 +44,7 @@ export function ClueFeed({ items, playhead }: { items: NewsItem[]; playhead: num
             transition={{ delay: reduce ? 0 : index * 0.04 }}
           >
             <p className="font-mono text-[11px] tracking-widest text-neon uppercase">
-              Clue {String(index + 1).padStart(2, "0")} · {item.placement === "inside" ? "inside the window" : "near the window"}
+              Clue {String(index + 1).padStart(2, "0")} · {placementLabel(item.placement)}
             </p>
             {revealed ? (
               <>

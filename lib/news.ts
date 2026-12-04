@@ -1,9 +1,34 @@
 import { cached } from "./cache";
-import type { CgNewsItem } from "./coingecko";
+import { getCategories, getCategoryMarkets, type CgNewsItem } from "./coingecko";
 import { cgGet } from "./coingecko";
 import type { NewsItem } from "./types";
 
 const NEAR = 36 * 60 * 60 * 1000;
+const WIDE = 7 * 24 * 60 * 60 * 1000;
+
+export function pickHeadlines(items: NewsItem[], momentTimes: number[], limit = 8): NewsItem[] {
+  const inside = items.filter((item) => item.placement === "inside");
+  const pool = inside.length ? inside : items;
+  const newestFirst = [...pool].sort((a, b) => b.publishedAt - a.publishedAt);
+  const closest = [...pool].sort((a, b) => {
+    const da = momentTimes.length ? Math.min(...momentTimes.map((time) => Math.abs(a.publishedAt - time))) : 0;
+    const db = momentTimes.length ? Math.min(...momentTimes.map((time) => Math.abs(b.publishedAt - time))) : 0;
+    return da - db || b.publishedAt - a.publishedAt;
+  });
+  const picked: NewsItem[] = [];
+  const seen = new Set<string>();
+  const push = (item?: NewsItem) => {
+    if (!item || picked.length >= limit) return;
+    const key = item.title.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    if (seen.has(key)) return;
+    seen.add(key);
+    picked.push(item);
+  };
+  push(newestFirst[0]);
+  for (const item of newestFirst.slice(0, 3)) push(item);
+  for (const item of closest) push(item);
+  return picked.sort((a, b) => a.publishedAt - b.publishedAt);
+}
 
 function safeUrl(value: string | undefined): string {
   if (!value) return "";
@@ -22,7 +47,7 @@ function place(publishedAt: number, fromMs: number, toMs: number): NewsItem["pla
   return null;
 }
 
-async function coinGeckoNews(coinId: string, fromMs: number, toMs: number): Promise<NewsItem[]> {
+async function fetchCoinArticles(coinId: string): Promise<Omit<NewsItem, "placement">[]> {
   const pages = await Promise.all(
     [1, 2].map((page) =>
       cgGet<CgNewsItem[]>(`/news?coin_id=${encodeURIComponent(coinId)}&type=news&per_page=20&page=${page}`, 5 * 60_000).catch(
@@ -30,21 +55,27 @@ async function coinGeckoNews(coinId: string, fromMs: number, toMs: number): Prom
       ),
     ),
   );
-  const items: NewsItem[] = [];
+  const items: Omit<NewsItem, "placement">[] = [];
   for (const article of pages.flat()) {
     if (!article.title || !article.posted_at) continue;
     const publishedAt = Date.parse(article.posted_at);
-    const placement = place(publishedAt, fromMs, toMs);
-    if (!placement) continue;
+    if (!Number.isFinite(publishedAt)) continue;
     items.push({
       title: article.title,
       url: safeUrl(article.url),
       source: article.source_name || "CoinGecko",
       publishedAt,
-      placement,
     });
   }
   return items;
+}
+
+function within(items: Omit<NewsItem, "placement">[], fromMs: number, toMs: number, pad: number, placement: NewsItem["placement"]): NewsItem[] {
+  return items.flatMap((item) => {
+    if (item.publishedAt < fromMs - pad || item.publishedAt > toMs + pad) return [];
+    const tight = place(item.publishedAt, fromMs, toMs);
+    return [{ ...item, placement: tight ?? placement }];
+  });
 }
 
 interface PanicPost {
@@ -109,46 +140,101 @@ async function cryptoPanic(symbol: string, fromMs: number, toMs: number): Promis
   });
 }
 
-export async function loadNews(coinId: string, symbol: string, fromMs: number, toMs: number): Promise<{
+async function sectorArticles(coinId: string, categoryNames: string[], fromMs: number, toMs: number): Promise<NewsItem[]> {
+  const names = categoryNames.filter((name) => /solana|meme/i.test(name)).slice(0, 2);
+  if (!names.length) return [];
+  const coinIds = new Set<string>();
+  if (names.some((name) => /solana/i.test(name))) coinIds.add("solana");
+  {
+    const all = await getCategories().catch(() => []);
+    const categoryIds = names
+      .map((name) => all.find((category) => category.name.toLowerCase() === name.toLowerCase())?.id)
+      .filter((id): id is string => Boolean(id));
+    const markets = await Promise.all(categoryIds.map((id) => getCategoryMarkets(id).catch(() => [])));
+    for (const rows of markets) {
+      for (const row of rows.slice(0, 3)) {
+        if (row.id !== coinId) coinIds.add(row.id);
+      }
+    }
+  }
+  coinIds.delete(coinId);
+  const ids = [...coinIds].slice(0, 3);
+  const batches = await Promise.all(ids.map((id) => fetchCoinArticles(id).catch(() => [])));
+  return batches.flatMap((articles) => within(articles, fromMs, toMs, WIDE, "sector"));
+}
+
+export async function loadNews(
+  coinId: string,
+  symbol: string,
+  fromMs: number,
+  toMs: number,
+  options?: { momentTimes?: number[]; categoryNames?: string[] },
+): Promise<{
   items: NewsItem[];
   sourceLabel: string | null;
   warning: string | null;
+  note: string | null;
 }> {
-  const warnings: string[] = [];
-  let gecko: NewsItem[] = [];
-  let panic: NewsItem[] = [];
+  const momentTimes = options?.momentTimes ?? [];
+  const categoryNames = options?.categoryNames ?? [];
+  let coinItems: NewsItem[] = [];
+  let note: string | null = null;
+  let coinFailed = false;
 
   try {
-    gecko = await coinGeckoNews(coinId, fromMs, toMs);
-  } catch (error) {
-    warnings.push(error instanceof Error ? error.message : "CoinGecko news failed.");
+    const articles = await fetchCoinArticles(coinId);
+    coinItems = within(articles, fromMs, toMs, NEAR, "near");
+    if (!coinItems.length) {
+      coinItems = within(articles, fromMs, toMs, WIDE, "wider");
+      if (coinItems.length) {
+        note = "No headlines for this token fell inside the window. These are the closest CoinGecko headlines in a wider span, from around the same time.";
+      }
+    }
+  } catch {
+    coinFailed = true;
   }
 
-  if (!process.env.CRYPTOPANIC_API_KEY) {
-    warnings.push("CRYPTOPANIC_API_KEY is not set.");
-  } else {
+  let sectorItems: NewsItem[] = [];
+  if (!coinItems.length) {
     try {
-      panic = await cryptoPanic(symbol, fromMs, toMs);
-    } catch (error) {
-      warnings.push(error instanceof Error ? error.message : "CryptoPanic failed.");
+      sectorItems = await sectorArticles(coinId, categoryNames, fromMs, toMs);
+      if (sectorItems.length) {
+        note = "No headlines for this token in the window. These are sector headlines from around the same time. They are context, not a cause.";
+      }
+    } catch {
+      sectorItems = [];
     }
   }
 
-  const seen = new Set<string>();
-  const items = [...gecko, ...panic]
-    .sort((a, b) => a.publishedAt - b.publishedAt)
-    .filter((item) => {
-      const key = item.title.toLowerCase().replace(/[^a-z0-9]+/g, "");
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, 8);
+  let panic: NewsItem[] = [];
+  let panicFailed = false;
+  if (process.env.CRYPTOPANIC_API_KEY) {
+    try {
+      panic = await cryptoPanic(symbol, fromMs, toMs);
+    } catch {
+      panicFailed = true;
+    }
+  }
 
-  const labels = [gecko.length ? "CoinGecko News" : null, panic.length ? "CryptoPanic" : null].filter(Boolean);
+  const items = pickHeadlines([...coinItems, ...panic, ...sectorItems], momentTimes, 8);
+  const labels = [
+    coinItems.length ? "CoinGecko News" : null,
+    panic.length ? "CryptoPanic" : null,
+    sectorItems.length && !coinItems.length ? "sector headlines" : null,
+  ].filter(Boolean);
+
+  let warning: string | null = null;
+  if (!items.length) {
+    warning = coinFailed
+      ? "CoinGecko news didn't respond, and no sector headlines came back."
+      : "CoinGecko returned no headlines for this token in the window, in a wider span, or from its Solana and meme baskets.";
+    if (panicFailed) warning = `${warning} CryptoPanic also failed.`;
+  }
+
   return {
     items,
     sourceLabel: labels.join(" + ") || null,
-    warning: items.length ? null : warnings[0] ?? "No headlines around this window.",
+    warning,
+    note,
   };
 }

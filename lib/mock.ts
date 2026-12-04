@@ -1,6 +1,6 @@
 import { formatRangeLabel } from "./format";
 import { detectMoments } from "./moments";
-import { headlineBlurb, chartBlurb, sellersBlurb, newsBlurb, movedBlurb } from "./narrative";
+import { headlineBlurb, chartBlurb, describeMove, sellersBlurb, newsBlurb, movedBlurb } from "./narrative";
 import { templatePost } from "./post";
 import { FIXTURE_END, presetLabel, resolveWindow } from "./range";
 import type { Candle, CategoryMove, OverlayPoint, RangePreset, SearchHit, Story, StoryQuery } from "./types";
@@ -526,7 +526,12 @@ export function buildMockStory(input: StoryQuery, reason: "flag" | "no-key"): St
     });
   }
 
-  const read = sectorSentence(fixture.symbol, changePct, categories);
+  const read = describeMove({
+    symbol: fixture.symbol,
+    tokenPct: changePct,
+    benchmark: { symbol: fixture.benchmark.symbol, changePct: benchmarkChange },
+    categories,
+  });
 
   const priceForSellers = last.close;
   const notionals = fixture.sellers.map((seller) => seller.sold * priceForSellers);
@@ -628,23 +633,3 @@ export function buildMockStory(input: StoryQuery, reason: "flag" | "no-key"): St
   return draft;
 }
 
-function sectorSentence(symbol: string, tokenPct: number, categories: CategoryMove[]): string {
-  const named = categories
-    .filter((category) => category.changePct != null)
-    .map((category) => `${category.name} ${category.changePct!.toFixed(1)}%`);
-  if (!named.length) {
-    return `${symbol} doesn't have category history in this sample, so the sector comparison is empty.`;
-  }
-  const avg =
-    categories.reduce((sum, category) => sum + (category.changePct ?? 0), 0) /
-    categories.filter((category) => category.changePct != null).length;
-  const gap = tokenPct - avg;
-  const basket = named.join(", ");
-  if (Math.abs(gap) <= 8) {
-    return `${symbol} ${tokenPct.toFixed(1)}% against ${basket}. The token and its baskets finished close together over the same window, the pattern of a sector-wide move. Read it beside the price, along with anything that printed around the same time.`;
-  }
-  if (Math.abs(tokenPct) > Math.abs(avg) + 8) {
-    return `${symbol} ${tokenPct.toFixed(1)}% against ${basket}. The token travelled further than the baskets over the same window, the pattern of a token-specific move. The baskets still moved. Treat the gap as context, along with headlines from around the same time.`;
-  }
-  return `${symbol} ${tokenPct.toFixed(1)}% against ${basket}. The overlay shows how they tracked each other. Keep headlines from around the same time in the context column.`;
-}

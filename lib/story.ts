@@ -1,4 +1,4 @@
-import { hasCoinGeckoKey, searchCoins, getCoinByMint, solanaMintOf, CoinGeckoError } from "./coingecko";
+import { hasCoinGeckoKey, searchCoins, getCoin, getCoinByMint, looksLikeCoinId, solanaMintOf, CoinGeckoError } from "./coingecko";
 import { buildMockStory, mockSearch } from "./mock";
 import { buildLiveStory } from "./live";
 import { isPreset } from "./range";
@@ -38,6 +38,33 @@ export async function searchTokens(query: string): Promise<SearchHit[]> {
   if (q.length > 120) return [];
   if (mockReason()) return mockSearch(q);
   if (!q) return [];
+  if (looksLikeCoinId(q)) {
+    try {
+      const coin = await getCoin(q.toLowerCase());
+      const exact: SearchHit = {
+        id: coin.id,
+        name: coin.name,
+        symbol: coin.symbol.toUpperCase(),
+        marketCapRank: null,
+        thumb: coin.image?.thumb || coin.image?.small || null,
+        mint: solanaMintOf(coin),
+      };
+      const rest = (await searchCoins(q).catch(() => [])).filter((hit) => hit.id !== coin.id).slice(0, 7);
+      return [
+        exact,
+        ...rest.map((hit) => ({
+          id: hit.id,
+          name: hit.name,
+          symbol: hit.symbol.toUpperCase(),
+          marketCapRank: hit.market_cap_rank,
+          thumb: hit.thumb || hit.large || null,
+          mint: null,
+        })),
+      ];
+    } catch (error) {
+      if (!(error instanceof CoinGeckoError) || error.status !== 404) throw error;
+    }
+  }
   if (MINT.test(q)) {
     try {
       const coin = await getCoinByMint(q);

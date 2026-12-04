@@ -1,5 +1,35 @@
 import { formatCompact, formatMultiple, formatPct, formatPrice, formatRangeLabel, formatStamp, shortWallet } from "./format";
-import type { Story } from "./types";
+import type { CategoryMove, Story } from "./types";
+
+export function describeMove(input: {
+  symbol: string;
+  tokenPct: number;
+  benchmark: { symbol: string; changePct: number | null };
+  categories: Pick<CategoryMove, "name" | "changePct" | "correlation">[];
+}): string {
+  const named = input.categories.filter((category) => category.changePct != null);
+  const bench =
+    input.benchmark.changePct != null
+      ? `${input.benchmark.symbol} ${input.benchmark.changePct.toFixed(1)}%`
+      : input.benchmark.symbol;
+  if (!named.length) {
+    return `${input.symbol} finished ${input.tokenPct.toFixed(1)}% while ${bench} moved over the same window. Category baskets didn't come back, so the sector gap isn't measurable. Headlines from around the same time stay beside the price.`;
+  }
+  const widest = named.reduce((best, category) =>
+    Math.abs(input.tokenPct - (category.changePct ?? 0)) > Math.abs(input.tokenPct - (best.changePct ?? 0)) ? category : best,
+  );
+  const widestGap = input.tokenPct - (widest.changePct ?? 0);
+  const parts = named.map((category) => {
+    const gap = input.tokenPct - (category.changePct ?? 0);
+    const corr = category.correlation != null ? `, r ${category.correlation.toFixed(2)}` : "";
+    return `${category.name} ${category.changePct!.toFixed(1)}% (${gap >= 0 ? "+" : ""}${gap.toFixed(1)} pts vs the token${corr})`;
+  });
+  const reading =
+    Math.abs(widestGap) <= 8
+      ? `The widest gap is ${widestGap.toFixed(1)} pts versus ${widest.name}, close enough to read as a sector-wide move.`
+      : `${input.symbol} and ${widest.name} differ by ${widestGap.toFixed(1)} pts, the widest gap on this tape.`;
+  return `${input.symbol} ${input.tokenPct.toFixed(1)}%. Baskets: ${parts.join("; ")}. ${bench} on the same window. ${reading} Headlines from around the same time stay in the clue column.`;
+}
 
 export function headlineBlurb(story: Story): string {
   const h = story.headline;
@@ -32,7 +62,8 @@ export function sellersBlurb(story: Story): string {
     .slice(0, 3)
     .map((row) => `${shortWallet(row.wallet)} sold ${formatCompact(row.soldUsd)} (${row.pctOfVolume.toFixed(1)}% of parsed sell flow)`)
     .join("; ");
-  return `Largest net sellers of ${story.token.symbol} in swaps Helius returned for this window: ${top}. Shares are of the parsed sell flow, valued with the CoinGecko price. Data by CoinGecko.`;
+  const slice = story.sellers.reason ? `${story.sellers.reason} ` : "";
+  return `${slice}Largest net sellers: ${top}. Data by CoinGecko.`;
 }
 
 export function newsBlurb(story: Story): string {

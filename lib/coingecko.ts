@@ -104,6 +104,14 @@ export interface CgNewsItem {
 const COIN_QS =
   "localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false";
 
+const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+export function looksLikeCoinId(value: string): boolean {
+  const query = value.trim();
+  if (MINT.test(query)) return false;
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(query) && query.length >= 3 && query.length <= 80;
+}
+
 export function solanaMintOf(coin: CgCoin): string | null {
   const fromPlatforms = coin.platforms?.solana;
   const fromDetail = coin.detail_platforms?.solana?.contract_address;
