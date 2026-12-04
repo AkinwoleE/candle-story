@@ -4,6 +4,14 @@ A one-page story of a crypto move, for creators and analysts.
 
 Search a token by name, symbol, or Solana mint, pick a window (24h, 7d, 30d, or custom), and Candle Story builds the desk: the headline numbers, an interactive chart with the turns marked, the largest net sellers on Solana, headlines from around the same time, and whether the baskets moved with it. Every section copies as text or downloads as a 1080×1080 or 1200×675 card. The chart also exports as a short 16:9 or 9:16 video. One click zips the lot.
 
+The marketing page is `/`. The desk is `/app`.
+
+The home page is a landing screen: a pill nav, an **Analytics Dashboard** button, and Spark on a soft lavender field. The dashboard is a grid of about four cards. Hover, focus, or tap a card to open the full section. A sun/moon toggle in both headers switches day and night and remembers the choice.
+
+Spark, the purple gecko, pops in from the edge with a short two-second move, then holds still. He explains the score, the tape, the whale board, the clues ("around the same time, not a cause"), what moved with it, and export. First visit is a Next/Skip tour. `?` calls him back. "Don't show again" is stored in the browser. Reduced motion skips the movement.
+
+Click **Build the story** and the Export card opens with a live, muted preview of the chart drawing through the marked moments and the end card. Desktop and landscape get 16:9. A phone or a narrow portrait window gets 9:16. Replay starts it again. Reduced motion shows a still frame and a play button. Download still offers both shapes, with the one that matches the screen first.
+
 The desk plays like a case file. Headline figures count up. A Dump Score or Pump Score (Ripple, Wave, Swell, Tsunami) and a rank badge summarise how violent the window was. The chart is a tape: play or scrub through the marked turns, and each moment card unlocks as you reach it. A one-shot “guess the sharpest print” sits above the chart. Sellers are a whale board with identicons and size tiers. Headlines are a clue feed. Categories are a versus heat grid plus the overlay chart. A progress strip tracks “Story n/7 uncovered”. Exporting a card or video throws a short burst of confetti. Motion follows `prefers-reduced-motion`. The score is a reading of the tape, not a forecast and not a cause.
 
 Built for the Superteam Long Tail hackathon (CoinGecko + Solana), Analytics, Data & Media track.
@@ -25,6 +33,20 @@ Built for the Superteam Long Tail hackathon (CoinGecko + Solana), Analytics, Dat
 | Confetti | A short burst when a card, video, or zip is saved. Skipped when reduced motion is on. |
 
 ## Screenshots
+
+![Landing page, day](docs/screenshots/landing-light.png)
+
+![Landing page, night](docs/screenshots/landing-dark.png)
+
+![Dashboard grid](docs/screenshots/dashboard-grid.png)
+
+![A card opened](docs/screenshots/card-hover.png)
+
+![Spark introducing the tape](docs/screenshots/spark-popup.png)
+
+![Live export preview](docs/screenshots/export-preview.png)
+
+## Screenshots of the earlier desk
 
 Taken in sample mode (`MOCK_DATA` on, or no API key). The sample is a fixed BONK drawdown ending 10 Dec 2024 UTC. It is not a live print.
 

@@ -1,5 +1,5 @@
-import { StoryApp } from "@/components/StoryApp";
+import { LandingPage } from "@/components/landing/LandingPage";
 
 export default function HomePage() {
-  return <StoryApp />;
+  return <LandingPage />;
 }

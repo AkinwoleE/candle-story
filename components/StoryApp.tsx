@@ -1,8 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import JSZip from "jszip";
+import { CardDeck } from "@/components/dashboard/CardDeck";
+import { SparkGuide } from "@/components/SparkGuide";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Actions } from "@/components/Actions";
 import { OverlayChart } from "@/components/OverlayChart";
 import { PriceChart } from "@/components/PriceChart";
@@ -12,6 +16,7 @@ import { CountUp } from "@/components/play/CountUp";
 import { GuessTrigger } from "@/components/play/GuessTrigger";
 import { HeatGrid } from "@/components/play/HeatGrid";
 import { ScoreGauge } from "@/components/play/ScoreGauge";
+import { DeskBoard } from "@/components/dashboard/DeskBoard";
 import { StoryProgress } from "@/components/play/StoryProgress";
 import { Timeline } from "@/components/play/Timeline";
 import { WhaleBoard } from "@/components/play/WhaleBoard";
@@ -41,6 +46,7 @@ export function StoryApp() {
   const [video, setVideo] = useState<{ aspect: Aspect; progress: number; error?: string } | null>(null);
   const [zipping, setZipping] = useState<string | null>(null);
   const [burst, setBurst] = useState(0);
+  const [previewKey, setPreviewKey] = useState(0);
 
   function celebrate() {
     setBurst((count) => count + 1);
@@ -177,24 +183,28 @@ export function StoryApp() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="mx-auto min-h-screen max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex h-screen max-w-6xl flex-col overflow-hidden px-4 py-3 sm:px-6">
       <Confetti burst={burst} />
-      <header className="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
-        <div>
-          <p className="font-mono text-[11px] tracking-[0.28em] text-neon uppercase">Case file · analytics desk</p>
-          <h1 className="mt-3 font-serif text-5xl leading-none text-ink sm:text-7xl">Candle Story</h1>
-          <p className="mt-4 max-w-xl text-base text-muted sm:text-lg">
-            Search a token and a window. Get the move on one page: price, the turns, who sold, what printed around the same time, and whether the basket moved too.
-          </p>
+      <header className="pill-nav flex shrink-0 items-center justify-between gap-3 px-3 py-2">
+        <Link href="/" className="flex items-center gap-2 font-serif text-lg">
+          <img src="/mascot/spark-portrait.png" alt="" className="h-9 w-9 object-contain" />
+          Home
+        </Link>
+        <p className="hidden font-mono text-[11px] tracking-[0.18em] text-faint uppercase sm:block">Data by CoinGecko</p>
+        <div className="flex items-center gap-2">
+          <button type="button" className="btn" aria-label="Ask Spark for help" onClick={() => window.dispatchEvent(new Event("spark-help"))}>
+            ?
+          </button>
+          <ThemeToggle />
         </div>
-        <p className="font-mono text-xs tracking-[0.18em] text-faint uppercase">Data by CoinGecko</p>
       </header>
 
       <form
-        className="z-20 -mx-4 mt-6 border-b border-line bg-bg/90 px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-3xl sm:border sm:px-5 lg:static sticky top-0"
+        className="z-20 mt-3 shrink-0 rounded-3xl border border-line bg-bg/90 px-4 py-3 backdrop-blur"
         onSubmit={(event) => {
           event.preventDefault();
           setOpenHits(false);
+          setPreviewKey((value) => value + 1);
           void loadStory();
         }}
       >
@@ -278,7 +288,13 @@ export function StoryApp() {
       ) : null}
       {error ? <p className="mt-4 rounded-2xl border border-down/40 bg-down/10 px-4 py-3 text-sm text-down">{error}</p> : null}
 
-      {story ? <Desk story={story} selectedId={selectedId} selected={selected} focusNonce={focusNonce} categories={categories} burst={burst} onSelect={(id) => { setSelectedId(id); setFocusNonce((n) => n + 1); }} onVideo={saveVideo} onZip={exportAll} onExported={celebrate} zipping={zipping} /> : null}
+      {story ? <Desk story={story} selectedId={selectedId} selected={selected} focusNonce={focusNonce} categories={categories} burst={burst} previewKey={previewKey} onSelect={(id) => { setSelectedId(id); setFocusNonce((n) => n + 1); }} onVideo={saveVideo} onZip={exportAll} onExported={celebrate} zipping={zipping} /> : null}
+      <SparkGuide
+        loading={loading}
+        severity={story ? scoreMove({ changePct: story.headline.changePct, volumeRatio: story.headline.volumeRatio, highToEndPct: story.headline.highToEndPct, athDistancePct: story.headline.athDistancePct }).value : 0}
+        dump={Boolean(story && story.headline.changePct < 0)}
+        burst={burst}
+      />
 
       {video ? (
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Video export">
@@ -311,6 +327,7 @@ function Desk({
   focusNonce,
   categories,
   burst,
+  previewKey,
   onSelect,
   onVideo,
   onZip,
@@ -323,6 +340,7 @@ function Desk({
   focusNonce: number;
   categories: { id: string; name: string }[];
   burst: number;
+  previewKey: number;
   onSelect: (id: string) => void;
   onVideo: (aspect: Aspect) => void;
   onZip: () => void;
@@ -439,179 +457,26 @@ function Desk({
   ];
 
   return (
-    <main className="mt-4 space-y-6">
-      <StoryProgress seen={seen} badges={badges} />
-      <section id="headline" className="desk-card play-card p-6 sm:p-8">
-        <p className="font-mono text-[11px] tracking-[0.22em] text-gold uppercase">{story.window.label}</p>
-        <div className="mt-4 grid items-end gap-6 lg:grid-cols-[1.3fr_0.7fr]">
-          <div>
-            <h2 className="font-serif text-5xl leading-none sm:text-6xl">
-              {story.token.symbol}{" "}
-              <span className={down ? "text-down" : "text-up"}>
-                <CountUp value={story.headline.changePct} format={formatPct} />
-              </span>
-            </h2>
-            <p className="mt-3 text-muted">
-              {story.token.name}
-              {story.token.mint ? <span className="ml-2 font-mono text-xs text-faint">{shortWallet(story.token.mint)}</span> : null}
-            </p>
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted sm:text-base">{story.blurbs.headline}</p>
-          </div>
-          <ScoreGauge score={score} />
-        </div>
-        <dl className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-5">
-          <Stat label="Close" value={<CountUp value={story.headline.price} format={formatPrice} />} />
-          <Stat label="Open of window" value={<CountUp value={story.headline.priceStart} format={formatPrice} />} />
-          <Stat label="Vol vs prior" value={<CountUp value={story.headline.volumeRatio ?? 0} format={(value) => formatMultiple(story.headline.volumeRatio == null ? null : value)} />} detail={formatCompact(story.headline.volume)} />
-          <Stat label="Market cap" value={<CountUp value={story.headline.marketCap} format={formatCompact} />} />
-          <Stat label="From ATH" value={<CountUp value={story.headline.athDistancePct} format={formatPct} />} detail={formatPrice(story.headline.ath)} />
-        </dl>
-        <Actions story={story} kind="headline" blurb={story.blurbs.headline} onExported={onExported} />
-      </section>
-
-      <section id="chart" className="desk-card p-4 sm:p-6">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3 px-2">
-          <div>
-            <h2 className="font-serif text-3xl">The path</h2>
-            <p className="mt-1 max-w-2xl text-sm text-muted">Scroll to zoom, drag to pan, and hover for the crosshair. Markers are the largest candles, the volume spike, and the start of the drawdown.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn" onClick={() => onVideo("16:9")}>
-              Save 16:9
-            </button>
-            <button type="button" className="btn" onClick={() => onVideo("9:16")}>
-              Save 9:16
-            </button>
-          </div>
-        </div>
-        <GuessTrigger moments={story.moments} />
-        <PriceChart
-          candles={story.candles}
-          moments={story.moments}
-          selectedId={selectedId}
-          focusNonce={focusNonce}
-          onSelect={openTurn}
-        />
-        <Timeline
-          moments={story.moments}
-          selectedId={selectedId}
-          unlocked={unlocked}
-          playing={playing}
-          onToggle={() => {
-            if (!playing && story.moments[0] && !selectedId) openTurn(story.moments[0].id);
-            setPlaying((current) => !current);
-          }}
-          onPick={openTurn}
-        />
-        {selected && unlocked.has(selected.id) ? <p className="mt-3 px-1 text-sm text-muted">Focused: {selected.title}. {selected.detail}</p> : null}
-        <div className="px-2">
-          <Actions story={story} kind="chart" blurb={story.blurbs.chart} onExported={onExported} />
-        </div>
-      </section>
-
-      <section id="sellers" className="desk-card play-card p-6 sm:p-8">
-        <h2 className="font-serif text-3xl">Whale board</h2>
-        <p className="mt-2 max-w-3xl text-sm text-muted">
-          {story.sellers.reason} {story.token.chain === "solana" ? "Wallets link to Solscan." : ""} Tiers follow share of the parsed sell flow. The arrow is the gap to the leader, not a claim about a prior rank.
-        </p>
-        {story.sellers.rows.length ? <WhaleBoard rows={story.sellers.rows} /> : <p className="mt-5 text-ink">{story.sellers.reason}</p>}
-        <Actions story={story} kind="sellers" blurb={story.blurbs.sellers} onExported={onExported} />
-      </section>
-
-      <section id="news" className="desk-card play-card p-6 sm:p-8">
-        <h2 className="font-serif text-3xl">Clue feed</h2>
-        <p className="mt-2 max-w-3xl text-sm text-muted">
-          Headlines from around the same time, sealed until you open them or the tape reaches their hour. They sit beside the move. {story.news.sourceLabel ? `Source: ${story.news.sourceLabel}.` : ""}
-        </p>
-        {story.news.reason ? <p className="mt-2 max-w-3xl text-sm text-muted">{story.news.reason}</p> : null}
-        {story.news.items.length ? <ClueFeed items={story.news.items} playhead={selected ? selected.time * 1000 : null} /> : null}
-        <Actions story={story} kind="news" blurb={story.blurbs.news} onExported={onExported} />
-      </section>
-
-      <section id="moved" className="desk-card play-card p-6 sm:p-8">
-        <h2 className="font-serif text-3xl">Versus board</h2>
-        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted sm:text-base">{story.movedWith.read}</p>
-        <p className="mt-2 font-mono text-xs text-faint">
-          Benchmark {story.movedWith.benchmark.symbol} {formatPct(story.movedWith.benchmark.changePct)} over the same window. Lines are normalised to the open.
-        </p>
-        <HeatGrid
-          token={{ id: story.token.id, label: story.token.symbol, changePct: story.headline.changePct, hint: "this tape" }}
-          cells={heatCells}
-        />
-        <div className="mt-4">
-          <OverlayChart points={story.movedWith.overlay} benchmark={story.movedWith.benchmark.symbol} categories={categories} />
-        </div>
-        <div className="mt-4 flex flex-wrap gap-3 text-xs text-muted">
-          <span className="inline-flex items-center gap-2"><i className="inline-block h-2 w-4 bg-ink" /> Token</span>
-          <span className="inline-flex items-center gap-2"><i className="inline-block h-2 w-4 bg-gold" /> {story.movedWith.benchmark.symbol}</span>
-          {story.movedWith.categories.slice(0, 3).map((category, index) => (
-            <span key={category.id} className="inline-flex items-center gap-2">
-              <i className="inline-block h-2 w-4" style={{ background: ["#ffb088", "#7eb6ff", "#d2a4ff"][index] }} />
-              {category.name}
-            </span>
-          ))}
-        </div>
-        <div className="mt-6 grid gap-4 lg:grid-cols-3">
-          {story.movedWith.categories.map((category) => (
-            <article key={category.id} className="rounded-2xl border border-line p-4">
-              <h3 className="font-serif text-2xl">{category.name}</h3>
-              <p className={`mt-1 font-mono text-2xl ${ (category.changePct ?? 0) < 0 ? "text-down" : "text-up"}`}>{formatPct(category.changePct)}</p>
-              <p className="mt-1 text-xs text-faint">{category.method}{category.correlation != null ? ` · r ${category.correlation.toFixed(2)} with the token` : ""}</p>
-              <ul className="mt-3 space-y-1 text-sm">
-                {category.peers.map((peer) => (
-                  <li key={peer.id} className="flex justify-between gap-3">
-                    <span>{peer.symbol}</span>
-                    <span className="font-mono text-muted">{formatPct(peer.changePct)}</span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
-        </div>
-        <Actions story={story} kind="moved" blurb={story.blurbs.moved} onExported={onExported} />
-      </section>
-
-      <section id="post" className="desk-card play-card p-6 sm:p-8">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="font-serif text-3xl">Auto post</h2>
-          <p className="font-mono text-[11px] tracking-widest text-faint uppercase">{story.post.engine === "openai" ? "Model draft" : "Template draft"}</p>
-        </div>
-        <p className="mt-2 text-sm text-muted">A thread you can paste. Numbers come from the desk above. Data by CoinGecko.</p>
-        <ol className="mt-5 space-y-3">
-          {story.post.thread.map((line, index) => (
-            <li key={index} className="rounded-2xl border border-line px-4 py-3">
-              <span className="font-mono text-[11px] text-faint">{index + 1} / {line.length}</span>
-              <p className="mt-1 text-sm leading-relaxed text-ink">{line}</p>
-            </li>
-          ))}
-        </ol>
-        <Actions story={story} kind="post" blurb={story.post.thread.join("\n\n")} onExported={onExported} />
-      </section>
-
-      <section id="export" className="desk-card play-card p-6 sm:p-8">
-        <h2 className="font-serif text-3xl">Export all</h2>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          One zip: every card in both sizes, the 16:9 and 9:16 videos, and the post as text. Recording runs in the browser and takes a few seconds. Data by CoinGecko is on every file.
-        </p>
-        <button type="button" onClick={onZip} className="mt-5 rounded-full bg-ink px-5 py-3 text-sm font-medium text-bg disabled:opacity-60" disabled={Boolean(zipping)}>
-          {zipping ?? "Download the desk"}
-        </button>
-      </section>
-
-      <footer className="flex flex-wrap items-center justify-between gap-3 pt-4 pb-10 text-xs text-faint">
-        <p>Data by CoinGecko. Solana seller rows, when live, come from Helius. Headlines are context from around the same time.</p>
-        <p>Candle Story · MIT</p>
-      </footer>
-    </main>
-  );
-}
-
-function Stat({ label, value, detail }: { label: string; value: ReactNode; detail?: string }) {
-  return (
-    <div>
-      <dt className="font-mono text-[11px] tracking-widest text-faint uppercase">{label}</dt>
-      <dd className="mt-1 font-serif text-2xl text-ink sm:text-3xl">{value}</dd>
-      {detail ? <dd className="font-mono text-xs text-muted">{detail}</dd> : null}
-    </div>
+    <DeskBoard
+      story={story}
+      score={score}
+      down={down}
+      selectedId={selectedId}
+      selected={selected}
+      focusNonce={focusNonce}
+      categories={categories}
+      heatCells={heatCells}
+      unlocked={unlocked}
+      playing={playing}
+      seen={seen}
+      badges={badges}
+      previewKey={previewKey}
+      zipping={zipping}
+      openTurn={openTurn}
+      setPlaying={setPlaying}
+      onVideo={onVideo}
+      onZip={onZip}
+      onExported={onExported}
+    />
   );
 }
