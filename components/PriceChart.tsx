@@ -10,9 +10,10 @@ interface Props {
   selectedId: string | null;
   focusNonce: number;
   onSelect: (id: string) => void;
+  heightClass?: string;
 }
 
-export function PriceChart({ candles, moments, selectedId, focusNonce, onSelect }: Props) {
+export function PriceChart({ candles, moments, selectedId, focusNonce, onSelect, heightClass = "h-[360px] w-full sm:h-[460px]" }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -136,7 +137,7 @@ export function PriceChart({ candles, moments, selectedId, focusNonce, onSelect 
 
   return (
     <div className="relative">
-      <div ref={ref} className="h-[360px] w-full sm:h-[460px]" role="img" aria-label="Interactive price and volume chart" />
+      <div ref={ref} className={heightClass} role="img" aria-label="Interactive price and volume chart" />
       <button
         type="button"
         className="absolute top-2 left-2 z-10 rounded-full border border-line bg-bg/80 px-3 py-1 font-mono text-[11px] tracking-wide text-muted uppercase hover:text-ink"

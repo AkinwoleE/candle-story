@@ -4,7 +4,7 @@ import { rankCategories } from "../lib/categories.ts";
 import { looksLikeCoinId } from "../lib/coingecko.ts";
 import { sellerSlices } from "../lib/helius.ts";
 import { describeMove } from "../lib/narrative.ts";
-import { pickHeadlines } from "../lib/news.ts";
+import { pickHeadlines, widerShouldYield } from "../lib/news.ts";
 import type { NewsItem } from "../lib/types.ts";
 
 function item(title: string, publishedAt: number, placement: NewsItem["placement"]): NewsItem {
@@ -94,4 +94,22 @@ test("the sector blurb uses the actual gaps", () => {
   assert.match(text, /SOL -8\.8%/);
   assert.match(text, /-16\.8 pts/);
   assert.match(text, /around the same time/i);
+});
+
+test("opposite signs are not called a sector-wide move", () => {
+  const text = describeMove({
+    symbol: "POPCAT",
+    tokenPct: 1.2,
+    benchmark: { symbol: "SOL", changePct: -2 },
+    categories: [{ name: "Meme", changePct: -5.4, correlation: 0.2 }],
+  });
+  assert.doesNotMatch(text, /sector-wide/);
+  assert.match(text, /signs disagree/);
+});
+
+test("a single wider headline yields to sector news", () => {
+  const lone = item("only one", Date.now(), "wider");
+  assert.equal(widerShouldYield([lone], Date.now()), true);
+  const fresh = [item("a", Date.now(), "wider"), item("b", Date.now() - 1000, "wider")];
+  assert.equal(widerShouldYield(fresh, Date.now()), false);
 });

@@ -36,22 +36,42 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, state: FrameS
 function drawIntro(ctx: CanvasRenderingContext2D, fonts: BrandFonts, story: Story, w: number, h: number) {
   fillBackground(ctx, w, h);
   const portrait = h > w;
-  const margin = portrait ? 56 : 80;
+  const margin = portrait ? 36 : 56;
+  const accent = story.headline.changePct < 0 ? DOWN : UP;
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  paintSeries(
+    ctx,
+    fonts,
+    story,
+    { x: margin, y: portrait ? 200 : 120, w: w - margin * 2, h: portrait ? 760 : 460 },
+    { phase: "chart", progress: 1, holdIndex: null, pulse: 0, done: false },
+    accent,
+  );
+  ctx.restore();
+  const cardW = Math.min(w - margin * 2, portrait ? w - 72 : 760);
+  const cardH = portrait ? 280 : 230;
+  const cardX = (w - cardW) / 2;
+  const cardY = portrait ? 64 : 48;
+  ctx.fillStyle = "rgba(12,11,10,0.88)";
+  roundRect(ctx, cardX, cardY, cardW, cardH, 28);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(228,177,90,0.8)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.fillStyle = GOLD;
-  ctx.font = font(fonts.mono, portrait ? 16 : 18, 500);
-  ctx.fillText("CANDLE STORY", margin, portrait ? 120 : 150);
+  ctx.font = font(fonts.mono, 16, 500);
+  ctx.fillText("CANDLE STORY", cardX + 28, cardY + 24);
   ctx.fillStyle = INK;
-  ctx.font = font(fonts.serif, portrait ? 92 : 108, 560);
-  ctx.fillText(story.token.symbol, margin, portrait ? 170 : 190);
+  ctx.font = font(fonts.serif, portrait ? 64 : 72, 700);
+  ctx.fillText(story.token.symbol, cardX + 28, cardY + 52);
   ctx.fillStyle = MUTED;
-  ctx.font = font(fonts.sans, portrait ? 28 : 32, 400);
-  const lines = wrap(ctx, `${story.token.name} · ${story.window.label}`, w - margin * 2);
-  lines.forEach((line, index) => ctx.fillText(line, margin, (portrait ? 290 : 320) + index * 40));
-  ctx.fillStyle = FAINT;
-  ctx.font = font(fonts.sans, portrait ? 22 : 24, 400);
-  ctx.fillText("The line is the price. The pauses are the turns.", margin, portrait ? 430 : 420);
+  ctx.font = font(fonts.sans, portrait ? 22 : 24, 500);
+  wrap(ctx, `${story.token.name} · ${story.window.label}`, cardW - 56)
+    .slice(0, 2)
+    .forEach((line, index) => ctx.fillText(line, cardX + 28, cardY + (portrait ? 140 : 148) + index * 30));
   footer(ctx, fonts, w, h, margin);
 }
 
@@ -237,6 +257,19 @@ function paintSeries(
   }
 
   const volTop = rect.y + plotH + 16;
+  for (let i = 0; i < n; i++) {
+    const bw = Math.max(1, rect.w / n - 1);
+    const bh = (candles[i].volume / maxVol) * (volumeH - 8);
+    ctx.fillStyle = "rgba(228,177,90,0.16)";
+    ctx.fillRect(xAt(i) - bw / 2, volTop + volumeH - bh, bw, bh);
+  }
+  ctx.beginPath();
+  ctx.moveTo(xAt(0), yAt(candles[0].close));
+  for (let i = 1; i < n; i++) ctx.lineTo(xAt(i), yAt(candles[i].close));
+  ctx.strokeStyle = "rgba(246,241,231,0.45)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
   for (let i = 0; i < n; i++) {
     if (i > last) break;
     const bw = Math.max(1, rect.w / n - 1);
