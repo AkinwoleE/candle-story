@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 
 type Pose = "wave" | "point" | "think" | "shocked" | "celebrate" | "peek";
 type Edge = "left" | "right" | "bottom" | "corner";
@@ -30,15 +30,6 @@ const POSE_SRC: Record<Pose, string> = {
   shocked: "/mascot/spark-shocked.png",
   celebrate: "/mascot/spark-celebrate.png",
   peek: "/mascot/spark-peek.png",
-};
-
-const MOTION: Record<Pose, { x?: number[]; y?: number[]; rotate?: number[] }> = {
-  wave: { y: [28, -8, 0], rotate: [0, 10, -6, 0] },
-  point: { x: [24, -4, 0], rotate: [8, 0] },
-  think: { rotate: [0, -10, 0], y: [16, 0] },
-  shocked: { y: [18, -6, 0], rotate: [0, -4, 4, 0] },
-  celebrate: { y: [30, -12, 0], rotate: [0, -6, 0] },
-  peek: { x: [36, 0], y: [12, 0] },
 };
 
 const EDGE: Record<Edge, string> = {
@@ -105,7 +96,11 @@ export function SparkGuide({
 
   if (!ready || hidden) {
     if (loading && !off) {
-      return <Sprite pose="think" edge="corner" reduce={Boolean(reduce)} bubble="Setting the type…" />;
+      return (
+        <div className={`fixed z-50 ${EDGE.corner}`}>
+          <Sprite pose="think" edge="corner" popKey="loading" reduce={Boolean(reduce)} />
+        </div>
+      );
     }
     return null;
   }
@@ -129,7 +124,7 @@ export function SparkGuide({
 
   return (
     <div className={`fixed z-50 flex items-end gap-2 ${EDGE[edge]} ${edge === "right" ? "flex-row-reverse" : ""}`}>
-      <Sprite pose={pose} edge={edge} reduce={Boolean(reduce)} />
+      <Sprite pose={pose} edge={edge} popKey={`${mode}-${step}-${pose}-${edge}`} reduce={Boolean(reduce)} />
       <div className="mb-16 max-w-xs rounded-[1.5rem] border border-line bg-paper p-4 shadow-xl">
         <p className="text-sm leading-relaxed text-ink">{text}</p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -172,17 +167,65 @@ export function SparkGuide({
   );
 }
 
-function Sprite({ pose, reduce }: { pose: Pose; edge: Edge; reduce: boolean; bubble?: string }) {
-  const shift = MOTION[pose];
+const ENTER: Record<Edge, { x: number; y: number; rotate: number }> = {
+  left: { x: -90, y: 24, rotate: -8 },
+  right: { x: 90, y: 24, rotate: 8 },
+  bottom: { x: 0, y: 100, rotate: 0 },
+  corner: { x: 70, y: 40, rotate: 6 },
+};
+
+function mix(a: number, b: number, t: number) {
+  return a + (b - a) * t;
+}
+
+function Sprite({ pose, edge, popKey, reduce }: { pose: Pose; edge: Edge; popKey: string; reduce: boolean }) {
+  const enter = ENTER[edge];
+  const [frame, setFrame] = useState(reduce ? { x: 0, y: 0, rotate: 0, opacity: 1 } : { ...enter, opacity: 0 });
+
+  useEffect(() => {
+    if (reduce) {
+      setFrame({ x: 0, y: 0, rotate: 0, opacity: 1 });
+      return;
+    }
+    const started = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - started) / 2000);
+      const wave = pose === "wave";
+      let x = 0;
+      let y = 0;
+      let rotate = 0;
+      if (t < 0.45) {
+        const u = t / 0.45;
+        x = mix(enter.x, wave ? 8 : 0, u);
+        y = mix(enter.y, wave ? -16 : -8, u);
+        rotate = mix(enter.rotate, wave ? 16 : 8, u);
+      } else if (t < 0.8) {
+        const u = (t - 0.45) / 0.35;
+        x = mix(wave ? 8 : 0, 0, u);
+        y = mix(wave ? -16 : -8, wave ? 5 : 2, u);
+        rotate = mix(wave ? 16 : 8, wave ? -10 : -4, u);
+      } else {
+        const u = (t - 0.8) / 0.2;
+        y = mix(wave ? 5 : 2, 0, u);
+        rotate = mix(wave ? -10 : -4, 0, u);
+      }
+      setFrame({ x, y, rotate, opacity: Math.min(1, t / 0.2) });
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else setFrame({ x: 0, y: 0, rotate: 0, opacity: 1 });
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [pose, edge, popKey, reduce, enter.x, enter.y, enter.rotate]);
+
   return (
-    <motion.img
-      key={pose}
+    <img
+      key={popKey}
       src={POSE_SRC[pose]}
       alt=""
+      data-spark-sprite=""
       className="h-36 w-auto drop-shadow-xl sm:h-44"
-      initial={false}
-      animate={reduce ? { x: 0, y: 0, rotate: 0 } : { x: shift.x ?? 0, y: shift.y ?? 0, rotate: shift.rotate ?? 0 }}
-      transition={{ duration: reduce ? 0 : 2, ease: "easeOut" }}
+      style={{ transform: `translate(${frame.x}px, ${frame.y}px) rotate(${frame.rotate}deg)`, opacity: frame.opacity }}
     />
   );
 }

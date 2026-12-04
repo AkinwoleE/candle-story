@@ -10,6 +10,7 @@ const nunito = Nunito({
 
 const fredoka = Fredoka({
   subsets: ["latin"],
+  weight: ["600", "700"],
   variable: "--font-fredoka",
   display: "swap",
 });

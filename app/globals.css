@@ -34,10 +34,14 @@ html[data-theme="light"] {
   color-scheme: light;
 }
 
-@theme {
+@theme inline {
   --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-fredoka), "Trebuchet MS", sans-serif;
-  --font-mono: var(--font-plex), ui-monospace, monospace;
+  --font-display: var(--font-fredoka), "Trebuchet MS", sans-serif;
+  --font-mono: var(--font-plex), ui-monospace, SFMono-Regular, monospace;
+}
+
+@theme {
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
@@ -60,6 +64,8 @@ html {
 
 body {
   min-height: 100vh;
+  font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
   background:
     radial-gradient(900px 480px at 0% -10%, color-mix(in srgb, var(--lavender) 28%, transparent), transparent 55%),
     radial-gradient(800px 420px at 100% 0%, color-mix(in srgb, var(--down) 16%, transparent), transparent 50%),
@@ -78,6 +84,31 @@ a {
 button,
 input {
   font: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-serif,
+.font-display {
+  font-family: var(--font-fredoka), "Trebuchet MS", sans-serif;
+}
+
+h1,
+h1.font-serif {
+  font-weight: 700;
+}
+
+h2,
+h3,
+h2.font-serif,
+h3.font-serif {
+  font-weight: 600;
+}
+
+.font-sans {
+  font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
 }
 
 .desk-card,
