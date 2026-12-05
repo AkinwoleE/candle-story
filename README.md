@@ -48,7 +48,7 @@ Built for the Superteam Long Tail hackathon (CoinGecko + Solana), Analytics, Dat
 
 ## Screenshots of the earlier desk
 
-Taken in sample mode (`MOCK_DATA` on, or no API key). The sample is a fixed BONK drawdown ending 10 Dec 2024 UTC. It is not a live print.
+Taken in sample mode (`MOCK_DATA` on, or no API key). The default sample is now a fixed Bitcoin week ending 10 Dec 2024 UTC. The shots below are the earlier BONK desk. Neither is a live print.
 
 ![The desk, with the BONK headline](docs/screenshots/desk-desktop.png)
 
@@ -122,7 +122,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). With no keys, the app serves the sample desk and says so. `npm test` checks the moment finder, the sample story, and the video timeline. `npm run build` is the production build.
 
-Sample tokens: **BONK**, **WIF**, **POPCAT**, **SOL**, or their mints (`DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` is BONK).
+Sample tokens: **BTC**, **BONK**, **WIF**, **POPCAT**, **SOL**, or a Solana mint (`DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` is BONK). The desk opens on Bitcoin.
 
 ## Environment variables
 

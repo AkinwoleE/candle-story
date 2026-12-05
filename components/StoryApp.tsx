@@ -32,8 +32,8 @@ const RANGES: RangePreset[] = ["24h", "7d", "30d", "custom"];
 const CARD_KINDS: CardKind[] = ["headline", "chart", "sellers", "news", "moved", "post"];
 
 export function StoryApp() {
-  const [query, setQuery] = useState("BONK");
-  const [pickedId, setPickedId] = useState<string | null>("bonk");
+  const [query, setQuery] = useState("BTC");
+  const [pickedId, setPickedId] = useState<string | null>("bitcoin");
   const [range, setRange] = useState<RangePreset>("7d");
   const [from, setFrom] = useState("2024-12-03");
   const [to, setTo] = useState("2024-12-10");
@@ -104,8 +104,8 @@ export function StoryApp() {
   }
 
   useEffect(() => {
-    void loadStory({ q: "BONK", id: "bonk", range: "7d" });
-    // The first tape is the sample BONK week. Later loads are explicit.
+    void loadStory({ q: "BTC", id: "bitcoin", range: "7d" });
+    // The first tape is the sample Bitcoin week. Later loads are explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -239,7 +239,7 @@ export function StoryApp() {
               id="token"
               value={query}
               autoComplete="off"
-              placeholder="Name, symbol, or Solana mint"
+              placeholder="Bitcoin, ETH, or a Solana mint"
               className="mt-1 w-full rounded-2xl border border-line bg-paper px-4 py-3 text-ink outline-none placeholder:text-faint focus:border-gold"
               onFocus={() => setOpenHits(true)}
               onChange={(event) => {

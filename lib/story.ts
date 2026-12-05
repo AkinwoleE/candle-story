@@ -16,7 +16,7 @@ export function mockReason(): "flag" | "no-key" | null {
 export function parseStoryQuery(url: URL): StoryQuery {
   const rangeRaw = url.searchParams.get("range") ?? "7d";
   if (!isPreset(rangeRaw)) throw new Error("Range must be 24h, 7d, 30d, or custom.");
-  const q = (url.searchParams.get("q") ?? url.searchParams.get("id") ?? "bonk").trim();
+  const q = (url.searchParams.get("q") ?? url.searchParams.get("id") ?? "bitcoin").trim();
   if (!q || q.length > 120) throw new Error("Enter a token name, symbol, or Solana mint.");
   return {
     q,

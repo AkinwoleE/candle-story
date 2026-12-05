@@ -503,7 +503,7 @@ function pearson(a: number[], b: number[]): number | null {
 
 export function findFixture(query: string): Fixture | null {
   const q = query.trim().toLowerCase();
-  if (!q) return BONK;
+  if (!q) return BTC;
   return (
     FIXTURES.find(
       (fixture) =>
