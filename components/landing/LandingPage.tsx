@@ -29,8 +29,8 @@ const FEATURES = [
   {
     title: "See what moved with it",
     copy: "Compare the token with its CoinGecko baskets and a benchmark. Same direction, or a solo print.",
-    image: "/mascot/spark-turnaround.jpg",
-    alt: "Spark turning around",
+    image: "/mascot/spark-point.png",
+    alt: "Spark pointing at the comparison",
   },
   {
     title: "Export the story",
@@ -100,7 +100,7 @@ export function LandingPage() {
 
       <section className="soft-card mt-16 bg-paper-2 px-6 py-12 text-center">
         <h2 className="font-serif text-4xl sm:text-6xl">Open the dashboard.</h2>
-        <p className="mx-auto mt-3 max-w-lg text-muted">The sample desk runs with no keys. Live CoinGecko, Helius, and CryptoPanic wake up when you add them.</p>
+        <p className="mx-auto mt-3 max-w-lg text-muted">Search any token and get the story of its move in seconds. Powered by CoinGecko data.</p>
         <Link href="/app" className="cta mt-6 inline-block">
           Analytics Dashboard
         </Link>
