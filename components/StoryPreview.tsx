@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { frameAt, momentFractions, totalMs } from "@/lib/export/plan";
 import { drawFrame, videoSize, type Aspect } from "@/lib/export/video";
+import { buildMarkup, type ChartMarkup, type OverlayToggles } from "@/lib/markup";
 import type { Story } from "@/lib/types";
 
 export function usePreviewAspect(): Aspect {
@@ -24,7 +25,7 @@ export function usePreviewAspect(): Aspect {
   return aspect;
 }
 
-export function StoryPreview({ story, playToken }: { story: Story; playToken: number }) {
+export function StoryPreview({ story, playToken, toggles, markup }: { story: Story; playToken: number; toggles: OverlayToggles; markup?: ChartMarkup | null }) {
   const aspect = usePreviewAspect();
   const reduce = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -52,15 +53,16 @@ export function StoryPreview({ story, playToken }: { story: Story; playToken: nu
       story.moments.map((moment) => moment.time),
     );
     const total = totalMs(fractions.length);
+    const view = { toggles, markup: markup ?? buildMarkup(story.candles) };
     if (!playing) {
-      drawFrame(canvas, story, frameAt(reduce ? total - 50 : 0, fractions));
+      drawFrame(canvas, story, frameAt(reduce ? total - 50 : 0, fractions), view);
       return;
     }
     const started = performance.now();
     let frame = 0;
     const step = (now: number) => {
       const state = frameAt(now - started, fractions);
-      drawFrame(canvas, story, state);
+      drawFrame(canvas, story, state, view);
       if (state.done) {
         setPlaying(false);
         return;
@@ -69,7 +71,7 @@ export function StoryPreview({ story, playToken }: { story: Story; playToken: nu
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [playing, aspect, story, reduce]);
+  }, [playing, aspect, story, reduce, toggles, markup]);
 
   return (
     <div>

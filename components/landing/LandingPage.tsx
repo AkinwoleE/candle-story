@@ -45,7 +45,7 @@ export function LandingPage() {
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-4 sm:px-6">
       <header className="pill-nav sticky top-3 z-30 flex items-center justify-between gap-3 px-3 py-2">
         <Link href="/" className="flex items-center gap-2 font-serif text-lg">
-          <img src="/mascot/spark-portrait.png" alt="" className="h-10 w-10 object-contain" />
+          <img src="/mascot/spark-portrait.png" alt="" className="spark-outline h-10 w-10 object-contain" />
           Candle Story
         </Link>
         <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
@@ -73,7 +73,7 @@ export function LandingPage() {
           </Link>
         </div>
         <div className="soft-card flex items-end justify-center bg-paper-2 p-6">
-          <img src="/mascot/spark-wave.png" alt="Spark the purple gecko waving hello" className="h-80 w-auto object-contain sm:h-[28rem]" />
+          <img src="/mascot/spark-wave.png" alt="Spark the purple gecko waving hello" className="spark-outline h-80 w-auto object-contain sm:h-[28rem]" />
         </div>
       </section>
 
@@ -84,13 +84,13 @@ export function LandingPage() {
               <h2 className="font-serif text-3xl">{feature.title}</h2>
               <p className="mt-2 text-muted">{feature.copy}</p>
             </div>
-            <img src={feature.image} alt={feature.alt} className="mx-auto h-36 w-auto object-contain" />
+            <img src={feature.image} alt={feature.alt} className="spark-outline mx-auto h-36 w-auto object-contain" />
           </article>
         ))}
       </section>
 
       <section id="spark" className="soft-card mt-16 grid items-center gap-6 p-6 md:grid-cols-[220px_1fr]">
-        <img src="/mascot/spark-portrait.png" alt="Portrait of Spark" className="mx-auto h-56 w-auto object-contain" />
+        <img src="/mascot/spark-portrait.png" alt="Portrait of Spark" className="spark-outline mx-auto h-56 w-auto object-contain" />
         <div>
           <p className="font-mono text-xs tracking-[0.2em] text-lavender uppercase">Spark card</p>
           <h2 className="mt-2 font-serif text-4xl">Spark</h2>
