@@ -1,5 +1,6 @@
 import { formatPrice } from "../format";
 import { liquidationLabel, pickLiquidationMarks, type ChartMarkup, type OverlayToggles } from "../markup";
+import type { NewsPin } from "../newsPins";
 import type { Candle } from "../types";
 
 export function paintMarkup(
@@ -83,6 +84,57 @@ export function paintMarkup(
       ctx.textBaseline = "bottom";
       ctx.fillText(liquidationLabel(markup.liquidations.source, mark.side, mark.price), rect.x + 8, y - 4);
     }
+  }
+  ctx.restore();
+}
+
+export function paintNewsCards(
+  ctx: CanvasRenderingContext2D,
+  candles: Candle[],
+  rect: { x: number; y: number; w: number; h: number },
+  pins: NewsPin[],
+  progress: number,
+) {
+  if (candles.length < 2 || !pins.length) return;
+  const start = candles[0].time;
+  const span = candles[candles.length - 1].time - start || 1;
+  const low = Math.min(...candles.map((candle) => candle.low));
+  const high = Math.max(...candles.map((candle) => candle.high));
+  const pad = (high - low) * 0.12 || high * 0.05 || 1;
+  const yAt = (price: number) => rect.y + ((high + pad - price) / (high - low + pad * 2)) * rect.h;
+  const xAt = (time: number) => rect.x + ((time - start) / span) * rect.w;
+  let lastX = -1e9;
+  let stack = 0;
+  ctx.save();
+  for (const pin of pins) {
+    const frac = (pin.time - start) / span;
+    if (frac > progress + 0.001) continue;
+    const x = xAt(pin.time);
+    const y = yAt(pin.price);
+    if (x - lastX < 150) stack += 1;
+    else stack = 0;
+    lastX = x;
+    const cardW = 168;
+    const cardH = 52;
+    const left = Math.min(rect.x + rect.w - cardW, Math.max(rect.x, x + 8));
+    const top = Math.max(rect.y, y - cardH - 16 - stack * 58);
+    ctx.strokeStyle = "rgba(228,177,90,0.9)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(left, top + cardH / 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(20,21,28,0.94)";
+    ctx.fillRect(left, top, cardW, cardH);
+    ctx.strokeRect(left, top, cardW, cardH);
+    ctx.fillStyle = "#f6f1e7";
+    ctx.font = "600 12px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(pin.headline.title.slice(0, 28), left + 8, top + 8);
+    ctx.fillStyle = "#a39b8e";
+    ctx.font = "11px sans-serif";
+    ctx.fillText("around the same time", left + 8, top + 28);
   }
   ctx.restore();
 }

@@ -2,7 +2,8 @@ import { formatCompact, formatPct, formatPrice, formatStamp } from "../format";
 import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "../markup";
 import type { Candle, Story } from "../types";
 import { BG, DOWN, FAINT, GOLD, INK, MUTED, UP, fillBackground, font, footer, readFonts, roundRect, wrap, type BrandFonts } from "./canvas";
-import { paintMarkup } from "./overlays";
+import { paintMarkup, paintNewsCards } from "./overlays";
+import { matchNewsToDumps } from "../newsPins";
 import { frameAt, momentFractions, totalMs, type FrameState } from "./plan";
 
 export interface FrameView {
@@ -157,6 +158,18 @@ function drawChart(
   const chartH = portrait ? 760 : 360;
   const chart = { x: margin, y: chartTop, w: w - margin * 2, h: chartH };
   paintSeries(ctx, fonts, story, chart, state, accent, view);
+  if (view.toggles.news) {
+    const pins = matchNewsToDumps({
+      candles: story.candles,
+      moments: story.moments,
+      news: story.news.items,
+      symbol: story.token.symbol,
+      name: story.token.name,
+      categories: story.movedWith.categories.map((category) => category.name),
+      windowMs: story.window.to - story.window.from,
+    });
+    paintNewsCards(ctx, story.candles, chart, pins, state.progress);
+  }
 
   const hold = state.holdIndex != null ? nearestMoment(story, state.progress) : null;
   if (hold) {

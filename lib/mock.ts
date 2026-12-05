@@ -392,8 +392,8 @@ const BTC: Fixture = {
   ],
   news: [
     { title: "Bitcoin trades through $100,000 as spot volumes swell", source: "Sample Desk", hoursBeforeEnd: 120 },
-    { title: "ETF inflows stay positive while Bitcoin gives back part of the week", source: "Sample Wire", hoursBeforeEnd: 40 },
-    { title: "Traders watch the $94,000 shelf after a fast intraday dip in Bitcoin", source: "Sample Ledger", hoursBeforeEnd: 18 },
+    { title: "ETF inflows stay positive while Bitcoin gives back part of the week", source: "Sample Wire", hoursBeforeEnd: 72 },
+    { title: "Traders watch the $94,000 shelf after a fast intraday dip in Bitcoin", source: "Sample Ledger", hoursBeforeEnd: 52 },
     { title: "Dollar liquidity and rates sit beside a busy Bitcoin week", source: "Sample Desk", hoursBeforeEnd: 8 },
   ],
   sellers: [],

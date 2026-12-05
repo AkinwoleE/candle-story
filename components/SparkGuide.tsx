@@ -20,6 +20,7 @@ const STEPS: Step[] = [
   { id: "blocks", pose: "point", edge: "left", text: "Order blocks are the last opposite candle before a strong push. Green boxes are where buyers last printed. Red boxes are where sellers did. A box stops when price trades back through it." },
   { id: "levels", pose: "point", edge: "right", text: "Resistance is the strongest shelf of old highs above the last price. Support is the nearest major shelf below. A crowded volume price can set that shelf." },
   { id: "liq", pose: "think", edge: "bottom", text: "The heat is where leveraged longs and shorts would be forced out. If it says estimated, it is a model from this window's volume, not an exchange feed." },
+  { id: "news", pose: "peek", edge: "right", text: "News cards sit on the big drops. Each one is a headline published around that same time. It is not a cause." },
   { id: "whales", pose: "point", edge: "left", text: "The whale board ranks wallets that sold the most in the sampled hours. Tiers follow their share of that sell flow." },
   { id: "clues", pose: "think", edge: "right", text: "Clues are headlines from around the same time. They sit beside the move. They are not a cause." },
   { id: "moved", pose: "point", edge: "bottom", text: "What moved with it compares the token with its baskets and SOL, so you can see a solo move or a sector move." },

@@ -78,6 +78,7 @@ export function DeskBoard(props: {
                   toggles={toggles}
                   onToggles={onToggles}
                   onMarkup={onMarkup}
+                  news={newsContext(story)}
                   heightClass="h-[300px] w-full xl:h-[340px]"
                 />
               ),
@@ -213,6 +214,15 @@ function Mini({ label, value }: { label: string; value: string }) {
   );
 }
 
+function newsContext(story: Story) {
+  return {
+    items: story.news.items,
+    name: story.token.name,
+    categories: story.movedWith.categories.map((category) => category.name),
+    windowMs: story.window.to - story.window.from,
+  };
+}
+
 function Sparkline({ candles, down }: { candles: Story["candles"]; down: boolean }) {
   if (candles.length < 2) return null;
   const closes = candles.map((candle) => candle.close);
@@ -287,6 +297,7 @@ function ChartDetail(props: {
         toggles={toggles}
         onToggles={onToggles}
         onMarkup={onMarkup}
+        news={newsContext(story)}
         heightClass="h-[420px] w-full"
       />
       <Timeline

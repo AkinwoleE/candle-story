@@ -1,7 +1,8 @@
 import { formatCompact, formatMultiple, formatPct, formatPrice, formatStamp, shortWallet } from "../format";
 import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "../markup";
 import type { Story } from "../types";
-import { paintMarkup } from "./overlays";
+import { paintMarkup, paintNewsCards } from "./overlays";
+import { matchNewsToDumps } from "../newsPins";
 import {
   DOWN,
   FAINT,
@@ -151,6 +152,18 @@ function drawChartCard(
     if (index === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
+  if (view.toggles.news) {
+    const pins = matchNewsToDumps({
+      candles: story.candles,
+      moments: story.moments,
+      news: story.news.items,
+      symbol: story.token.symbol,
+      name: story.token.name,
+      categories: story.movedWith.categories.map((category) => category.name),
+      windowMs: story.window.to - story.window.from,
+    });
+    paintNewsCards(ctx, candles, rect, pins, 1);
+  }
   ctx.strokeStyle = story.headline.changePct < 0 ? DOWN : UP;
   ctx.lineWidth = 4;
   ctx.stroke();

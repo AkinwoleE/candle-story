@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { candlePriceFormat, formatPrice } from "@/lib/format";
+import { candlePriceFormat, formatPrice, formatStamp } from "@/lib/format";
 import {
   buildMarkup,
   CLEAN_VIEW,
@@ -12,13 +12,15 @@ import {
   type LiquidationMap,
   type OverlayToggles,
 } from "@/lib/markup";
-import type { Candle, Moment } from "@/lib/types";
+import { matchNewsToDumps } from "@/lib/newsPins";
+import type { Candle, Moment, NewsItem } from "@/lib/types";
 
 const TOGGLES: { key: keyof OverlayToggles; label: string }[] = [
   { key: "blocks", label: "Order blocks" },
   { key: "resistance", label: "Resistance" },
   { key: "support", label: "Support" },
   { key: "liquidations", label: "Liquidation levels" },
+  { key: "news", label: "News" },
   { key: "moves", label: "Big moves" },
   { key: "volume", label: "Volume" },
 ];
@@ -33,6 +35,7 @@ export function ProChart({
   toggles,
   onToggles,
   onMarkup,
+  news,
   heightClass = "h-[340px] w-full",
 }: {
   candles: Candle[];
@@ -44,6 +47,7 @@ export function ProChart({
   toggles: OverlayToggles;
   onToggles: (next: OverlayToggles) => void;
   onMarkup?: (markup: ChartMarkup) => void;
+  news?: { items: NewsItem[]; name: string; categories: string[]; windowMs: number };
   heightClass?: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -51,6 +55,23 @@ export function ProChart({
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const [feed, setFeed] = useState<LiquidationMap | null>(null);
+  const [openPin, setOpenPin] = useState<number | null>(null);
+  const [spots, setSpots] = useState<{ time: number; x: number; y: number }[]>([]);
+  const pins = useMemo(
+    () =>
+      news
+        ? matchNewsToDumps({
+            candles,
+            moments,
+            news: news.items,
+            symbol,
+            name: news.name,
+            categories: news.categories,
+            windowMs: news.windowMs,
+          })
+        : [],
+    [candles, moments, news, symbol],
+  );
   const markup = useMemo(() => buildMarkup(candles, feed ?? undefined), [candles, feed]);
 
   useEffect(() => {
@@ -188,6 +209,21 @@ export function ProChart({
           ctx.fillStyle = mark.side === "above" ? "rgba(228,177,90,0.4)" : "rgba(196,181,253,0.4)";
           ctx.fillRect(width - bandW - 72, y - 8, bandW, 16);
         }
+        if (toggles.news) {
+          const next = pins.flatMap((pin) => {
+            const x = chart.timeScale().timeToCoordinate(pin.time as import("lightweight-charts").UTCTimestamp);
+            const y = series.priceToCoordinate(pin.price);
+            return x == null || y == null ? [] : [{ time: pin.time, x, y }];
+          });
+          setSpots((current) => {
+            if (current.length === next.length && current.every((spot, index) => spot.time === next[index].time && Math.abs(spot.x - next[index].x) < 0.5 && Math.abs(spot.y - next[index].y) < 0.5)) {
+              return current;
+            }
+            return next;
+          });
+        } else {
+          setSpots((current) => (current.length ? [] : current));
+        }
         if (toggles.blocks) {
           for (const block of active.blocks) {
             const x1 = chart.timeScale().timeToCoordinate(block.time as import("lightweight-charts").UTCTimestamp);
@@ -240,7 +276,7 @@ export function ProChart({
       disposed = true;
       cleanup();
     };
-  }, [candles, moments, toggles, markup]);
+  }, [candles, moments, toggles, markup, pins]);
 
   useEffect(() => {
     const host = hostRef.current as (HTMLDivElement & { __chart?: { chart: { timeScale: () => { setVisibleRange: (range: { from: number; to: number }) => void } }; gap: number } }) | null;
@@ -292,6 +328,7 @@ export function ProChart({
       <div className="relative">
         <div ref={hostRef} className={heightClass} role="img" aria-label="Annotated price chart with order blocks, levels, and liquidation marks" />
         <canvas ref={overlayRef} className="pointer-events-none absolute inset-0" />
+        {toggles.news ? <NewsCards pins={pins} spots={spots} openPin={openPin} setOpenPin={setOpenPin} /> : null}
         <button
           type="button"
           className="absolute top-2 left-2 z-10 rounded-full border border-line bg-bg/80 px-3 py-1 font-mono text-[11px] tracking-wide text-muted uppercase hover:text-ink"
@@ -324,5 +361,72 @@ export function ProChart({
       </p>
       {toggles.liquidations ? <p className="mt-1 text-[11px] text-faint">{markup.liquidations.note}</p> : null}
     </div>
+  );
+}
+
+function NewsCards({
+  pins,
+  spots,
+  openPin,
+  setOpenPin,
+}: {
+  pins: { time: number; price: number; headline: NewsItem }[];
+  spots: { time: number; x: number; y: number }[];
+  openPin: number | null;
+  setOpenPin: (time: number | null) => void;
+}) {
+  const placed: { pin: (typeof pins)[number]; x: number; y: number; left: number; top: number }[] = [];
+  for (const pin of pins) {
+    const spot = spots.find((item) => item.time === pin.time);
+    if (!spot) continue;
+    let left = Math.max(8, spot.x + 10);
+    let top = spot.y - 92;
+    let guard = 0;
+    while (placed.some((item) => Math.abs(item.left - left) < 156 && Math.abs(item.top - top) < 76) && guard < 4) {
+      top -= 74;
+      guard += 1;
+    }
+    if (top < 4) top = spot.y + 12;
+    placed.push({ pin, x: spot.x, y: spot.y, left, top });
+  }
+  return (
+    <>
+      <svg className="pointer-events-none absolute inset-0 z-[6] h-full w-full" aria-hidden>
+        {placed.map((item) => (
+          <line key={item.pin.time} x1={item.x} y1={item.y} x2={item.left + 6} y2={item.top + 28} stroke="rgba(228,177,90,0.9)" strokeWidth="1" />
+        ))}
+      </svg>
+      {placed.map((item) => {
+        const open = openPin === item.pin.time;
+        return (
+          <div
+            key={item.pin.time}
+            data-keep
+            data-news-card
+            className={`absolute z-[7] w-40 rounded-xl border border-gold/70 bg-paper/95 p-2 shadow-lg ${open ? "z-[8] w-60" : ""}`}
+            style={{ left: item.left, top: item.top }}
+            onMouseEnter={() => setOpenPin(item.pin.time)}
+            onMouseLeave={() => setOpenPin(null)}
+          >
+            <button type="button" className="w-full text-left" onClick={() => setOpenPin(open ? null : item.pin.time)}>
+              <p className={open ? "text-xs leading-snug text-ink" : "line-clamp-3 text-[11px] leading-snug text-ink"}>{item.pin.headline.title}</p>
+              <p className="mt-1 text-[10px] text-faint">
+                {item.pin.headline.source} · {formatStamp(item.pin.headline.publishedAt)}
+              </p>
+            </button>
+            {open ? (
+              <div className="mt-2">
+                <p className="text-[10px] text-muted">Around the same time. Not a cause.</p>
+                {item.pin.headline.url ? (
+                  <a href={item.pin.headline.url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[11px] text-gold">
+                    Open article
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </>
   );
 }

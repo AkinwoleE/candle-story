@@ -8,6 +8,7 @@ export interface OverlayToggles {
   liquidations: boolean;
   /** When liquidation levels are on, show the top three clusters each side. Off keeps the strongest, plus a second only if it is nearly as heavy. */
   moreLiquidations: boolean;
+  news: boolean;
   moves: boolean;
   volume: boolean;
 }
@@ -18,6 +19,7 @@ export const PRO_VIEW: OverlayToggles = {
   support: true,
   liquidations: true,
   moreLiquidations: false,
+  news: true,
   moves: true,
   volume: true,
 };
@@ -28,6 +30,7 @@ export const CLEAN_VIEW: OverlayToggles = {
   support: false,
   liquidations: false,
   moreLiquidations: false,
+  news: false,
   moves: false,
   volume: false,
 };
