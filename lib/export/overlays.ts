@@ -64,28 +64,53 @@ export function paintMarkup(
   if (toggles.liquidations) {
     const last = candles[candles.length - 1].close;
     const marks = pickLiquidationMarks(markup.liquidations.bins, last, toggles.moreLiquidations);
-    for (const mark of marks) {
-      const y = yAt(mark.price);
+    const rows = marks.map((mark) => ({ mark, y: yAt(mark.price) }));
+    const ys = spreadLabelYs(
+      rows.map((row) => row.y),
+      28,
+      rect.y + 20,
+      rect.y + rect.h - 16,
+    );
+    rows.forEach((row, index) => {
+      const y = ys[index];
       const bandW = Math.min(rect.w * 0.32, 220);
       const x = rect.x + rect.w - bandW;
-      ctx.fillStyle = mark.side === "above" ? "rgba(228,177,90,0.38)" : "rgba(196,181,253,0.38)";
-      ctx.fillRect(x, y - 8, bandW, 16);
-      ctx.strokeStyle = mark.side === "above" ? "#e4b15a" : "#c4b5fd";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + bandW, y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = mark.side === "above" ? "#e4b15a" : "#c4b5fd";
-      ctx.font = "600 13px sans-serif";
+      const label = liquidationLabel(markup.liquidations.source, row.mark.side, row.mark.price);
+      ctx.font = "600 16px sans-serif";
+      const textW = ctx.measureText(label).width;
+      const pillX = rect.x + 8;
+      const pillY = y - 18;
+      ctx.fillStyle = "rgba(12,11,10,0.9)";
+      ctx.fillRect(pillX, pillY, textW + 16, 24);
+      ctx.fillStyle = row.mark.side === "above" ? "#e4b15a" : "#c4b5fd";
+      ctx.fillRect(x, row.y - 7, bandW, 14);
       ctx.textAlign = "left";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(liquidationLabel(markup.liquidations.source, mark.side, mark.price), rect.x + 8, y - 4);
-    }
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, pillX + 8, pillY + 12);
+    });
   }
   ctx.restore();
+}
+
+/** Push label baselines apart so neighbouring pills do not sit on top of each other. */
+export function spreadLabelYs(ys: number[], gap: number, minY: number, maxY: number): number[] {
+  const order = ys.map((y, index) => ({ y, index })).sort((a, b) => a.y - b.y);
+  const placed = new Array<number>(ys.length);
+  let cursor = minY;
+  for (const item of order) {
+    const y = Math.min(maxY, Math.max(item.y, cursor));
+    placed[item.index] = y;
+    cursor = y + gap;
+  }
+  if (order.length && cursor - gap > maxY) {
+    let back = maxY;
+    for (let i = order.length - 1; i >= 0; i--) {
+      const item = order[i];
+      placed[item.index] = Math.max(minY, Math.min(placed[item.index], back));
+      back = placed[item.index] - gap;
+    }
+  }
+  return placed;
 }
 
 export function paintNewsCards(
@@ -101,40 +126,46 @@ export function paintNewsCards(
   const low = Math.min(...candles.map((candle) => candle.low));
   const high = Math.max(...candles.map((candle) => candle.high));
   const pad = (high - low) * 0.12 || high * 0.05 || 1;
-  const yAt = (price: number) => rect.y + ((high + pad - price) / (high - low + pad * 2)) * rect.h;
+  const yMin = low - pad;
+  const yMax = high + pad;
+  const yAt = (price: number) => rect.y + ((yMax - price) / (yMax - yMin)) * rect.h;
   const xAt = (time: number) => rect.x + ((time - start) / span) * rect.w;
-  let lastX = -1e9;
-  let stack = 0;
+  const visible = pins.filter((pin) => (pin.time - start) / span <= progress + 0.001);
+  const placed: { pin: NewsPin; x: number; y: number; left: number; top: number }[] = [];
   ctx.save();
-  for (const pin of pins) {
-    const frac = (pin.time - start) / span;
-    if (frac > progress + 0.001) continue;
+  for (const pin of visible) {
     const x = xAt(pin.time);
     const y = yAt(pin.price);
-    if (x - lastX < 150) stack += 1;
-    else stack = 0;
-    lastX = x;
-    const cardW = 168;
-    const cardH = 52;
-    const left = Math.min(rect.x + rect.w - cardW, Math.max(rect.x, x + 8));
-    const top = Math.max(rect.y, y - cardH - 16 - stack * 58);
-    ctx.strokeStyle = "rgba(228,177,90,0.9)";
-    ctx.lineWidth = 1;
+    const cardW = 188;
+    const cardH = 64;
+    let left = x + 12;
+    if (left + cardW > rect.x + rect.w - 8) left = x - cardW - 12;
+    left = Math.max(rect.x + 4, Math.min(left, rect.x + rect.w - cardW - 4));
+    let top = y - cardH - 12;
+    let guard = 0;
+    while (placed.some((item) => Math.abs(item.left - left) < cardW - 8 && Math.abs(item.top - top) < cardH - 4) && guard < 4) {
+      top -= cardH + 8;
+      guard += 1;
+    }
+    top = Math.max(rect.y + 4, Math.min(top, rect.y + rect.h - cardH - 4));
+    placed.push({ pin, x, y, left, top });
+    ctx.strokeStyle = "rgba(228,177,90,0.95)";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(left, top + cardH / 2);
+    ctx.lineTo(left + (left < x ? cardW : 0), top + cardH / 2);
     ctx.stroke();
-    ctx.fillStyle = "rgba(20,21,28,0.94)";
+    ctx.fillStyle = "rgba(12,11,10,0.94)";
     ctx.fillRect(left, top, cardW, cardH);
     ctx.strokeRect(left, top, cardW, cardH);
     ctx.fillStyle = "#f6f1e7";
-    ctx.font = "600 12px sans-serif";
+    ctx.font = "600 15px sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(pin.headline.title.slice(0, 28), left + 8, top + 8);
-    ctx.fillStyle = "#a39b8e";
-    ctx.font = "11px sans-serif";
-    ctx.fillText("around the same time", left + 8, top + 28);
+    ctx.fillText(pin.headline.title.slice(0, 22), left + 8, top + 8);
+    ctx.fillStyle = "#e4b15a";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("around the same time", left + 8, top + 34);
   }
   ctx.restore();
 }

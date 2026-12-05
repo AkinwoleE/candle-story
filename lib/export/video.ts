@@ -161,18 +161,6 @@ function drawChart(
   const chartH = portrait ? 760 : 360;
   const chart = { x: margin, y: chartTop, w: w - margin * 2, h: chartH };
   paintSeries(ctx, fonts, story, chart, state, accent, view);
-  if (view.toggles.news) {
-    const pins = matchNewsToDumps({
-      candles: story.candles,
-      moments: story.moments,
-      news: story.news.items,
-      symbol: story.token.symbol,
-      name: story.token.name,
-      categories: story.movedWith.categories.map((category) => category.name),
-      windowMs: story.window.to - story.window.from,
-    });
-    paintNewsCards(ctx, story.candles, chart, pins, state.progress);
-  }
 
   const hold = state.holdIndex != null ? nearestMoment(story, state.progress) : null;
   if (hold) {
@@ -203,6 +191,19 @@ function drawChart(
     ctx.font = font(fonts.mono, 13, 400);
     ctx.textAlign = "left";
     ctx.fillText("24h volume · price from CoinGecko", margin, h - 36);
+  }
+  if (view.toggles.news) {
+    const pins = matchNewsToDumps({
+      candles: story.candles,
+      moments: story.moments,
+      news: story.news.items,
+      symbol: story.token.symbol,
+      name: story.token.name,
+      categories: story.movedWith.categories.map((category) => category.name),
+      windowMs: story.window.to - story.window.from,
+    });
+    const volumeH = Math.round(chart.h * 0.22);
+    paintNewsCards(ctx, story.candles, { x: chart.x, y: chart.y, w: chart.w, h: chart.h - volumeH - 16 }, pins, state.progress);
   }
 }
 
@@ -370,9 +371,21 @@ export async function recordStory(
   await document.fonts.ready;
   await loadBrandLogo();
 
+  const newsTimes =
+    !view || view.toggles.news
+      ? matchNewsToDumps({
+          candles: story.candles,
+          moments: story.moments,
+          news: story.news.items,
+          symbol: story.token.symbol,
+          name: story.token.name,
+          categories: story.movedWith.categories.map((category) => category.name),
+          windowMs: story.window.to - story.window.from,
+        }).map((pin) => pin.time)
+      : [];
   const fractions = momentFractions(
     story.candles.map((candle) => candle.time),
-    story.moments.map((moment) => moment.time),
+    [...story.moments.map((moment) => moment.time), ...newsTimes],
   );
   const total = totalMs(fractions.length);
   const manual = canvas.captureStream(0);

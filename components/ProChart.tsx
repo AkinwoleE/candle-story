@@ -57,6 +57,7 @@ export function ProChart({
   const [feed, setFeed] = useState<LiquidationMap | null>(null);
   const [openPin, setOpenPin] = useState<number | null>(null);
   const [spots, setSpots] = useState<{ time: number; x: number; y: number }[]>([]);
+  const [stage, setStage] = useState({ w: 0, h: 0 });
   const pins = useMemo(
     () =>
       news
@@ -209,6 +210,7 @@ export function ProChart({
           ctx.fillStyle = mark.side === "above" ? "rgba(228,177,90,0.4)" : "rgba(196,181,253,0.4)";
           ctx.fillRect(width - bandW - 72, y - 8, bandW, 16);
         }
+        setStage((current) => (current.w === width && current.h === height ? current : { w: width, h: height }));
         if (toggles.news) {
           const next = pins.flatMap((pin) => {
             const x = chart.timeScale().timeToCoordinate(pin.time as import("lightweight-charts").UTCTimestamp);
@@ -325,10 +327,10 @@ export function ProChart({
           Explain
         </button>
       </div>
-      <div className="relative">
+      <div className="relative overflow-hidden">
         <div ref={hostRef} className={heightClass} role="img" aria-label="Annotated price chart with order blocks, levels, and liquidation marks" />
         <canvas ref={overlayRef} className="pointer-events-none absolute inset-0" />
-        {toggles.news ? <NewsCards pins={pins} spots={spots} openPin={openPin} setOpenPin={setOpenPin} /> : null}
+        {toggles.news ? <NewsCards pins={pins} spots={spots} stage={stage} openPin={openPin} setOpenPin={setOpenPin} /> : null}
         <button
           type="button"
           className="absolute top-2 left-2 z-10 rounded-full border border-line bg-bg/80 px-3 py-1 font-mono text-[11px] tracking-wide text-muted uppercase hover:text-ink"
@@ -367,33 +369,50 @@ export function ProChart({
 function NewsCards({
   pins,
   spots,
+  stage,
   openPin,
   setOpenPin,
 }: {
   pins: { time: number; price: number; headline: NewsItem }[];
   spots: { time: number; x: number; y: number }[];
+  stage: { w: number; h: number };
   openPin: number | null;
   setOpenPin: (time: number | null) => void;
 }) {
-  const placed: { pin: (typeof pins)[number]; x: number; y: number; left: number; top: number }[] = [];
+  const boundsW = stage.w || 640;
+  const boundsH = stage.h || 340;
+  const placed: { pin: (typeof pins)[number]; x: number; y: number; left: number; top: number; width: number }[] = [];
   for (const pin of pins) {
     const spot = spots.find((item) => item.time === pin.time);
     if (!spot) continue;
-    let left = Math.max(8, spot.x + 10);
-    let top = spot.y - 92;
+    const open = openPin === pin.time;
+    const width = Math.min(open ? 240 : 160, Math.max(120, boundsW - 16));
+    const height = open ? 132 : 84;
+    let left = spot.x + 12;
+    if (left + width > boundsW - 8) left = spot.x - width - 12;
+    left = Math.max(8, Math.min(left, boundsW - width - 8));
+    let top = spot.y - height - 10;
     let guard = 0;
-    while (placed.some((item) => Math.abs(item.left - left) < 156 && Math.abs(item.top - top) < 76) && guard < 4) {
-      top -= 74;
+    while (placed.some((item) => Math.abs(item.left - left) < width - 8 && Math.abs(item.top - top) < height - 6) && guard < 4) {
+      top -= height + 8;
       guard += 1;
     }
-    if (top < 4) top = spot.y + 12;
-    placed.push({ pin, x: spot.x, y: spot.y, left, top });
+    top = Math.max(8, Math.min(top, boundsH - height - 8));
+    placed.push({ pin, x: spot.x, y: spot.y, left, top, width });
   }
   return (
     <>
       <svg className="pointer-events-none absolute inset-0 z-[6] h-full w-full" aria-hidden>
         {placed.map((item) => (
-          <line key={item.pin.time} x1={item.x} y1={item.y} x2={item.left + 6} y2={item.top + 28} stroke="rgba(228,177,90,0.9)" strokeWidth="1" />
+          <line
+            key={item.pin.time}
+            x1={item.x}
+            y1={item.y}
+            x2={item.left < item.x ? item.left + item.width : item.left}
+            y2={item.top + 28}
+            stroke="rgba(228,177,90,0.9)"
+            strokeWidth="1"
+          />
         ))}
       </svg>
       {placed.map((item) => {
@@ -403,8 +422,8 @@ function NewsCards({
             key={item.pin.time}
             data-keep
             data-news-card
-            className={`absolute z-[7] w-40 rounded-xl border border-gold/70 bg-paper/95 p-2 shadow-lg ${open ? "z-[8] w-60" : ""}`}
-            style={{ left: item.left, top: item.top }}
+            className={`absolute z-[7] rounded-xl border border-gold/70 bg-paper/95 p-2 shadow-lg ${open ? "z-[8]" : ""}`}
+            style={{ left: item.left, top: item.top, width: item.width, maxHeight: Math.max(72, boundsH - item.top - 8), overflow: "auto" }}
             onMouseEnter={() => setOpenPin(item.pin.time)}
             onMouseLeave={() => setOpenPin(null)}
           >

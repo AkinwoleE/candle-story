@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spreadLabelYs } from "../lib/export/overlays.ts";
 import { analystNotes, detectLevels, detectOrderBlocks, estimateLiquidations, liquidationLabel, liquidationMapFromPrints, pickLiquidationMarks } from "../lib/markup.ts";
 import type { Candle } from "../lib/types.ts";
 
@@ -119,6 +120,12 @@ test("liquidation marks keep the strongest cluster each side, and a near-tie", (
   assert.equal(extra.filter((mark) => mark.side === "below").length, 2);
   assert.equal(liquidationLabel("estimated", "above", 113724), "est. Liq cluster ↑ $113,724");
   assert.equal(liquidationLabel("okx", "below", 93312), "OKX Liq cluster ↓ $93,312");
+});
+
+test("liquidation label rows are pushed apart when they would overlap", () => {
+  const placed = spreadLabelYs([100, 108, 240], 28, 20, 400);
+  assert.ok(placed[1] - placed[0] >= 28);
+  assert.ok(Math.abs(placed[2] - 240) < 1);
 });
 
 test("exchange prints far from the window are not treated as this chart's liquidations", () => {

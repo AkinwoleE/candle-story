@@ -5,6 +5,7 @@ import { useReducedMotion } from "framer-motion";
 import { frameAt, momentFractions, totalMs } from "@/lib/export/plan";
 import { loadBrandLogo } from "@/lib/export/canvas";
 import { drawFrame, videoSize, type Aspect } from "@/lib/export/video";
+import { matchNewsToDumps } from "@/lib/newsPins";
 import { buildMarkup, type ChartMarkup, type OverlayToggles } from "@/lib/markup";
 import type { Story } from "@/lib/types";
 
@@ -51,9 +52,20 @@ export function StoryPreview({ story, playToken, toggles, markup }: { story: Sto
     const size = videoSize(aspect);
     canvas.width = size.w;
     canvas.height = size.h;
+    const newsTimes = toggles.news
+      ? matchNewsToDumps({
+          candles: story.candles,
+          moments: story.moments,
+          news: story.news.items,
+          symbol: story.token.symbol,
+          name: story.token.name,
+          categories: story.movedWith.categories.map((category) => category.name),
+          windowMs: story.window.to - story.window.from,
+        }).map((pin) => pin.time)
+      : [];
     const fractions = momentFractions(
       story.candles.map((candle) => candle.time),
-      story.moments.map((moment) => moment.time),
+      [...story.moments.map((moment) => moment.time), ...newsTimes],
     );
     const total = totalMs(fractions.length);
     const view = { toggles, markup: markup ?? buildMarkup(story.candles) };
