@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { spreadLabelYs } from "../lib/export/overlays.ts";
+import { spreadLabelYs, wrapTitle } from "../lib/export/overlays.ts";
 import { analystNotes, detectLevels, detectOrderBlocks, estimateLiquidations, liquidationLabel, liquidationMapFromPrints, pickLiquidationMarks } from "../lib/markup.ts";
 import type { Candle } from "../lib/types.ts";
 
@@ -120,6 +120,16 @@ test("liquidation marks keep the strongest cluster each side, and a near-tie", (
   assert.equal(extra.filter((mark) => mark.side === "below").length, 2);
   assert.equal(liquidationLabel("estimated", "above", 113724), "est. Liq cluster ↑ $113,724");
   assert.equal(liquidationLabel("okx", "below", 93312), "OKX Liq cluster ↓ $93,312");
+});
+
+test("export news titles wrap on words and ellipsize the second line", () => {
+  const ctx = {
+    measureText: (text: string) => ({ width: text.length * 8 }),
+  } as CanvasRenderingContext2D;
+  const lines = wrapTitle(ctx, "Bitcoin rebounds to $40,000 after the dip", 140);
+  assert.deepEqual(lines, ["Bitcoin rebounds", "to $40,000 after…"]);
+  for (const line of lines) assert.ok(ctx.measureText(line).width <= 140);
+  assert.deepEqual(wrapTitle(ctx, "Bitcoin holds", 140), ["Bitcoin holds"]);
 });
 
 test("liquidation label rows are pushed apart when they would overlap", () => {

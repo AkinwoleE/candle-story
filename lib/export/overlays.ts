@@ -92,6 +92,39 @@ export function paintMarkup(
   ctx.restore();
 }
 
+/** Two measured lines, broken on spaces, with an ellipsis only when the rest does not fit. */
+export function wrapTitle(ctx: CanvasRenderingContext2D, title: string, maxWidth: number): string[] {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (!words.length || maxWidth <= 0) return [];
+  const fits = (text: string) => ctx.measureText(text).width <= maxWidth;
+  const ellipsize = (text: string) => {
+    if (fits(text)) return text;
+    let cut = text;
+    while (cut.length > 0 && !fits(`${cut}…`)) cut = cut.slice(0, -1).trimEnd();
+    return cut ? `${cut}…` : "…";
+  };
+  const pack = (start: number, reserveEllipsis: boolean) => {
+    let text = "";
+    let index = start;
+    while (index < words.length) {
+      const next = text ? `${text} ${words[index]}` : words[index];
+      const more = index < words.length - 1;
+      const trial = reserveEllipsis && more ? `${next}…` : next;
+      if (!fits(trial)) {
+        if (!text) return { text: ellipsize(words[index]), index: words.length };
+        return { text: reserveEllipsis ? `${text}…` : text, index };
+      }
+      text = next;
+      index += 1;
+    }
+    return { text, index };
+  };
+  const first = pack(0, false);
+  if (first.index >= words.length) return [first.text];
+  const second = pack(first.index, true);
+  return [first.text, second.text];
+}
+
 /** Push label baselines apart so neighbouring pills do not sit on top of each other. */
 export function spreadLabelYs(ys: number[], gap: number, minY: number, maxY: number): number[] {
   const order = ys.map((y, index) => ({ y, index })).sort((a, b) => a.y - b.y);
@@ -162,10 +195,12 @@ export function paintNewsCards(
     ctx.font = "600 15px sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(pin.headline.title.slice(0, 22), left + 8, top + 8);
+    wrapTitle(ctx, pin.headline.title, cardW - 16).forEach((line, index) => {
+      ctx.fillText(line, left + 8, top + 6 + index * 16);
+    });
     ctx.fillStyle = "#e4b15a";
     ctx.font = "12px sans-serif";
-    ctx.fillText("around the same time", left + 8, top + 34);
+    ctx.fillText("around the same time", left + 8, top + 42);
   }
   ctx.restore();
 }
