@@ -19,14 +19,19 @@ export function describeMove(input: {
     Math.abs(input.tokenPct - (category.changePct ?? 0)) > Math.abs(input.tokenPct - (best.changePct ?? 0)) ? category : best,
   );
   const widestGap = input.tokenPct - (widest.changePct ?? 0);
+  const sameWay =
+    input.tokenPct === 0 ||
+    (widest.changePct ?? 0) === 0 ||
+    Math.sign(input.tokenPct) === Math.sign(widest.changePct ?? 0);
   const parts = named.map((category) => {
     const gap = input.tokenPct - (category.changePct ?? 0);
     const corr = category.correlation != null ? `, r ${category.correlation.toFixed(2)}` : "";
     return `${category.name} ${category.changePct!.toFixed(1)}% (${gap >= 0 ? "+" : ""}${gap.toFixed(1)} pts vs the token${corr})`;
   });
-  const reading =
-    Math.abs(widestGap) <= 8
-      ? `The widest gap is ${widestGap.toFixed(1)} pts versus ${widest.name}, close enough to read as a sector-wide move.`
+  const reading = !sameWay
+    ? `${input.symbol} finished ${input.tokenPct.toFixed(1)}% and ${widest.name} finished ${(widest.changePct ?? 0).toFixed(1)}%, so the signs disagree.`
+    : Math.abs(widestGap) <= 8
+      ? `The widest gap is ${widestGap.toFixed(1)} pts versus ${widest.name}, and the signs agree, close enough to read as a sector-wide move.`
       : `${input.symbol} and ${widest.name} differ by ${widestGap.toFixed(1)} pts, the widest gap on this tape.`;
   return `${input.symbol} ${input.tokenPct.toFixed(1)}%. Baskets: ${parts.join("; ")}. ${bench} on the same window. ${reading} Headlines from around the same time stay in the clue column.`;
 }

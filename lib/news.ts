@@ -6,6 +6,20 @@ import type { NewsItem } from "./types";
 const NEAR = 36 * 60 * 60 * 1000;
 const WIDE = 7 * 24 * 60 * 60 * 1000;
 
+/** A single headline, or one that is old relative to the window, should not block sector news. */
+export function widerShouldYield(items: NewsItem[], windowTo: number): boolean {
+  if (items.length < 2) return true;
+  const newest = Math.max(...items.map((item) => item.publishedAt));
+  return windowTo - newest > 10 * 24 * 60 * 60 * 1000;
+}
+
+export function sectorHeadlineFits(title: string, symbol: string): boolean {
+  const text = title.toLowerCase();
+  const sym = symbol.toLowerCase();
+  if (sym.length >= 3 && text.includes(sym)) return true;
+  return /\bsolana\b|\bmeme\b|memecoin|\bbonk\b|\bwif\b|dogwif|popcat|\bpepe\b|\bfloki\b/.test(text);
+}
+
 export function pickHeadlines(items: NewsItem[], momentTimes: number[], limit = 8): NewsItem[] {
   const inside = items.filter((item) => item.placement === "inside");
   const pool = inside.length ? inside : items;
@@ -140,7 +154,7 @@ async function cryptoPanic(symbol: string, fromMs: number, toMs: number): Promis
   });
 }
 
-async function sectorArticles(coinId: string, categoryNames: string[], fromMs: number, toMs: number): Promise<NewsItem[]> {
+async function sectorArticles(coinId: string, symbol: string, categoryNames: string[], fromMs: number, toMs: number): Promise<NewsItem[]> {
   const names = categoryNames.filter((name) => /solana|meme/i.test(name)).slice(0, 2);
   if (!names.length) return [];
   const coinIds = new Set<string>();
@@ -160,7 +174,9 @@ async function sectorArticles(coinId: string, categoryNames: string[], fromMs: n
   coinIds.delete(coinId);
   const ids = [...coinIds].slice(0, 3);
   const batches = await Promise.all(ids.map((id) => fetchCoinArticles(id).catch(() => [])));
-  return batches.flatMap((articles) => within(articles, fromMs, toMs, WIDE, "sector"));
+  return batches
+    .flatMap((articles) => within(articles, fromMs, toMs, WIDE, "sector"))
+    .filter((item) => sectorHeadlineFits(item.title, symbol));
 }
 
 export async function loadNews(
@@ -183,12 +199,16 @@ export async function loadNews(
 
   try {
     const articles = await fetchCoinArticles(coinId);
-    coinItems = within(articles, fromMs, toMs, NEAR, "near");
-    if (!coinItems.length) {
-      coinItems = within(articles, fromMs, toMs, WIDE, "wider");
-      if (coinItems.length) {
-        note = "No headlines for this token fell inside the window. These are the closest CoinGecko headlines in a wider span, from around the same time.";
-      }
+    const tight = within(articles, fromMs, toMs, NEAR, "near");
+    const wider = within(articles, fromMs, toMs, WIDE, "wider");
+    if (tight.length) {
+      coinItems = tight;
+    } else if (wider.length && !widerShouldYield(wider, toMs)) {
+      coinItems = wider;
+      note = "No headlines for this token fell inside the window. These are the closest CoinGecko headlines in a wider span, from around the same time.";
+    } else {
+      coinItems = [];
+      note = wider.length ? "wider-thin" : null;
     }
   } catch {
     coinFailed = true;
@@ -197,12 +217,19 @@ export async function loadNews(
   let sectorItems: NewsItem[] = [];
   if (!coinItems.length) {
     try {
-      sectorItems = await sectorArticles(coinId, categoryNames, fromMs, toMs);
+      sectorItems = await sectorArticles(coinId, symbol, categoryNames, fromMs, toMs);
       if (sectorItems.length) {
         note = "No headlines for this token in the window. These are sector headlines from around the same time. They are context, not a cause.";
       }
     } catch {
       sectorItems = [];
+    }
+    if (!sectorItems.length && note === "wider-thin") {
+      const articles = await fetchCoinArticles(coinId).catch(() => []);
+      coinItems = within(articles, fromMs, toMs, WIDE, "wider");
+      note = coinItems.length
+        ? "No headlines for this token fell inside the window. These are the closest CoinGecko headlines in a wider span, from around the same time."
+        : null;
     }
   }
 
