@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analystNotes, detectLevels, detectOrderBlocks, estimateLiquidations, liquidationMapFromPrints } from "../lib/markup.ts";
+import { analystNotes, detectLevels, detectOrderBlocks, estimateLiquidations, liquidationLabel, liquidationMapFromPrints, pickLiquidationMarks } from "../lib/markup.ts";
 import type { Candle } from "../lib/types.ts";
 
 function bar(index: number, open: number, high: number, low: number, close: number, volume = 100): Candle {
@@ -99,6 +99,26 @@ test("liquidation estimate weights 10x levels at high-volume prices and says it 
   );
   assert.match(notes, /not financial advice/i);
   assert.doesNotMatch(notes, /you should|buy now|sell now/i);
+});
+
+test("liquidation marks keep the strongest cluster each side, and a near-tie", () => {
+  const bins = [
+    { price: 110, weight: 100 },
+    { price: 120, weight: 85 },
+    { price: 130, weight: 40 },
+    { price: 90, weight: 100 },
+    { price: 80, weight: 50 },
+  ];
+  const marks = pickLiquidationMarks(bins, 100, false);
+  const above = marks.filter((mark) => mark.side === "above").map((mark) => mark.price);
+  const below = marks.filter((mark) => mark.side === "below").map((mark) => mark.price);
+  assert.deepEqual(above.sort((a, b) => a - b), [110, 120]);
+  assert.deepEqual(below, [90]);
+  const extra = pickLiquidationMarks(bins, 100, true);
+  assert.equal(extra.filter((mark) => mark.side === "above").length, 3);
+  assert.equal(extra.filter((mark) => mark.side === "below").length, 2);
+  assert.equal(liquidationLabel("estimated", "above", 113724), "est. Liq cluster ↑ $113,724");
+  assert.equal(liquidationLabel("okx", "below", 93312), "OKX Liq cluster ↓ $93,312");
 });
 
 test("exchange prints far from the window are not treated as this chart's liquidations", () => {

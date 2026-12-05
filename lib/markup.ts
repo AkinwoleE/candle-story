@@ -6,6 +6,8 @@ export interface OverlayToggles {
   resistance: boolean;
   support: boolean;
   liquidations: boolean;
+  /** When liquidation levels are on, show the top three clusters each side. Off keeps the strongest, plus a second only if it is nearly as heavy. */
+  moreLiquidations: boolean;
   moves: boolean;
   volume: boolean;
 }
@@ -15,6 +17,7 @@ export const PRO_VIEW: OverlayToggles = {
   resistance: true,
   support: true,
   liquidations: true,
+  moreLiquidations: false,
   moves: true,
   volume: true,
 };
@@ -24,6 +27,7 @@ export const CLEAN_VIEW: OverlayToggles = {
   resistance: false,
   support: false,
   liquidations: false,
+  moreLiquidations: false,
   moves: false,
   volume: false,
 };
@@ -46,6 +50,10 @@ export interface PriceLevel {
 export interface LiqBin {
   price: number;
   weight: number;
+}
+
+export interface LiqMark extends LiqBin {
+  side: "above" | "below";
 }
 
 export interface LiquidationMap {
@@ -280,6 +288,26 @@ export function estimateLiquidations(candles: Candle[]): LiquidationMap {
 
 function binPrice(price: number, step: number): number {
   return Math.round(price / step) * step;
+}
+
+/** Strongest cluster on a side, plus a second when it is within 80% of that intensity. More levels keeps the top three. */
+export function pickLiquidationMarks(bins: LiqBin[], last: number, more: boolean): LiqMark[] {
+  const take = (side: "above" | "below", pool: LiqBin[]): LiqMark[] => {
+    const ranked = [...pool].sort((a, b) => b.weight - a.weight || Math.abs(a.price - last) - Math.abs(b.price - last));
+    if (!ranked.length) return [];
+    const kept = more ? ranked.slice(0, 3) : ranked.filter((bin, index) => index === 0 || bin.weight >= ranked[0].weight * 0.8).slice(0, 2);
+    return kept.map((bin) => ({ ...bin, side }));
+  };
+  return [
+    ...take("above", bins.filter((bin) => bin.price > last)),
+    ...take("below", bins.filter((bin) => bin.price < last)),
+  ];
+}
+
+export function liquidationLabel(source: LiquidationMap["source"], side: "above" | "below", price: number): string {
+  const prefix = source === "okx" ? "OKX " : "est. ";
+  const arrow = side === "above" ? "↑" : "↓";
+  return `${prefix}Liq cluster ${arrow} ${formatPrice(price)}`;
 }
 
 export function analystNotes(markup: Pick<ChartMarkup, "blocks" | "support" | "resistance" | "liquidations">, price: number): string {

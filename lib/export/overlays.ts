@@ -1,6 +1,6 @@
 import { formatPrice } from "../format";
+import { liquidationLabel, pickLiquidationMarks, type ChartMarkup, type OverlayToggles } from "../markup";
 import type { Candle } from "../types";
-import type { ChartMarkup, OverlayToggles } from "../markup";
 
 export function paintMarkup(
   ctx: CanvasRenderingContext2D,
@@ -32,15 +32,6 @@ export function paintMarkup(
   };
 
   ctx.save();
-  if (toggles.liquidations) {
-    const max = Math.max(...markup.liquidations.bins.map((bin) => bin.weight), 1);
-    for (const bin of markup.liquidations.bins) {
-      const y = yAt(bin.price);
-      if (y < rect.y - 8 || y > rect.y + rect.h + 8) continue;
-      ctx.fillStyle = `rgba(228,177,90,${0.05 + 0.3 * (bin.weight / max)})`;
-      ctx.fillRect(rect.x, y - 4, rect.w, 8);
-    }
-  }
   if (toggles.blocks) {
     for (const block of markup.blocks) {
       const left = xAt(indexAt(block.time));
@@ -69,13 +60,29 @@ export function paintMarkup(
   };
   if (toggles.resistance && markup.resistance) rule(markup.resistance.price, "#ff4d6a", `Resistance ${formatPrice(markup.resistance.price)}`);
   if (toggles.support && markup.support) rule(markup.support.price, "#1fbf8f", `Support ${formatPrice(markup.support.price)}`);
-  if (toggles.liquidations && markup.liquidations.above) {
-    const name = markup.liquidations.source === "estimated" ? "Estimated liq" : "Liq";
-    rule(markup.liquidations.above.price, "#e4b15a", `${name} ${formatPrice(markup.liquidations.above.price)}`);
-  }
-  if (toggles.liquidations && markup.liquidations.below) {
-    const name = markup.liquidations.source === "estimated" ? "Estimated liq" : "Liq";
-    rule(markup.liquidations.below.price, "#c4b5fd", `${name} ${formatPrice(markup.liquidations.below.price)}`);
+  if (toggles.liquidations) {
+    const last = candles[candles.length - 1].close;
+    const marks = pickLiquidationMarks(markup.liquidations.bins, last, toggles.moreLiquidations);
+    for (const mark of marks) {
+      const y = yAt(mark.price);
+      const bandW = Math.min(rect.w * 0.32, 220);
+      const x = rect.x + rect.w - bandW;
+      ctx.fillStyle = mark.side === "above" ? "rgba(228,177,90,0.38)" : "rgba(196,181,253,0.38)";
+      ctx.fillRect(x, y - 8, bandW, 16);
+      ctx.strokeStyle = mark.side === "above" ? "#e4b15a" : "#c4b5fd";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + bandW, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = mark.side === "above" ? "#e4b15a" : "#c4b5fd";
+      ctx.font = "600 13px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(liquidationLabel(markup.liquidations.source, mark.side, mark.price), rect.x + 8, y - 4);
+    }
   }
   ctx.restore();
 }

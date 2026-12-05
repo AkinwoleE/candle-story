@@ -5,6 +5,8 @@ import { candlePriceFormat, formatPrice } from "@/lib/format";
 import {
   buildMarkup,
   CLEAN_VIEW,
+  liquidationLabel,
+  pickLiquidationMarks,
   PRO_VIEW,
   type ChartMarkup,
   type LiquidationMap,
@@ -158,13 +160,11 @@ export function ProChart({
       };
       if (toggles.resistance && active.resistance) line(active.resistance.price, "#ff4d6a", `Resistance ${formatPrice(active.resistance.price)}`);
       if (toggles.support && active.support) line(active.support.price, "#1fbf8f", `Support ${formatPrice(active.support.price)}`);
-      if (toggles.liquidations && active.liquidations.above) {
-        const prefix = active.liquidations.source === "estimated" ? "Est. liq" : "Liq";
-        line(active.liquidations.above.price, "#e4b15a", `${prefix} ${formatPrice(active.liquidations.above.price)}`);
-      }
-      if (toggles.liquidations && active.liquidations.below) {
-        const prefix = active.liquidations.source === "estimated" ? "Est. liq" : "Liq";
-        line(active.liquidations.below.price, "#c4b5fd", `${prefix} ${formatPrice(active.liquidations.below.price)}`);
+      const liqMarks = toggles.liquidations
+        ? pickLiquidationMarks(active.liquidations.bins, candles[candles.length - 1].close, toggles.moreLiquidations)
+        : [];
+      for (const mark of liqMarks) {
+        line(mark.price, mark.side === "above" ? "#e4b15a" : "#c4b5fd", liquidationLabel(active.liquidations.source, mark.side, mark.price));
       }
 
       const paint = () => {
@@ -181,14 +181,12 @@ export function ProChart({
         if (!ctx) return;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
-        if (toggles.liquidations) {
-          const max = Math.max(...active.liquidations.bins.map((bin) => bin.weight), 1);
-          for (const bin of active.liquidations.bins) {
-            const y = series.priceToCoordinate(bin.price);
-            if (y == null) continue;
-            ctx.fillStyle = `rgba(228,177,90,${0.04 + 0.28 * (bin.weight / max)})`;
-            ctx.fillRect(0, y - 5, width, 10);
-          }
+        for (const mark of liqMarks) {
+          const y = series.priceToCoordinate(mark.price);
+          if (y == null) continue;
+          const bandW = Math.min(width * 0.32, 220);
+          ctx.fillStyle = mark.side === "above" ? "rgba(228,177,90,0.4)" : "rgba(196,181,253,0.4)";
+          ctx.fillRect(width - bandW - 72, y - 8, bandW, 16);
         }
         if (toggles.blocks) {
           for (const block of active.blocks) {
@@ -253,7 +251,9 @@ export function ProChart({
     host.__chart.chart.timeScale().setVisibleRange({ from: moment.time - pad, to: moment.time + pad });
   }, [focusNonce, moments, selectedId]);
 
-  const liqLabel = markup.liquidations.source === "estimated" ? "Estimated liquidation levels" : "OKX liquidation levels";
+  const liqMarks = toggles.liquidations
+    ? pickLiquidationMarks(markup.liquidations.bins, candles[candles.length - 1]?.close ?? 0, toggles.moreLiquidations)
+    : [];
 
   return (
     <div data-keep>
@@ -269,7 +269,17 @@ export function ProChart({
             {item.label}
           </button>
         ))}
-        <button type="button" className="rounded-full border border-line px-2.5 py-1 text-[11px] text-ink" onClick={() => onToggles(PRO_VIEW)}>
+        {toggles.liquidations ? (
+          <button
+            type="button"
+            aria-pressed={toggles.moreLiquidations}
+            className={`rounded-full px-2.5 py-1 text-[11px] ${toggles.moreLiquidations ? "bg-gold text-bg" : "border border-line text-muted"}`}
+            onClick={() => onToggles({ ...toggles, moreLiquidations: !toggles.moreLiquidations })}
+          >
+            More levels
+          </button>
+        ) : null}
+        <button type="button" className="rounded-full border border-line px-2.5 py-1 text-[11px] text-ink" onClick={() => onToggles({ ...PRO_VIEW, moreLiquidations: toggles.moreLiquidations })}>
           Pro view
         </button>
         <button type="button" className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted" onClick={() => onToggles(CLEAN_VIEW)}>
@@ -303,13 +313,11 @@ export function ProChart({
           : null}
         {toggles.resistance && markup.resistance ? <li data-level="resistance">Resistance {formatPrice(markup.resistance.price)}</li> : null}
         {toggles.support && markup.support ? <li data-level="support">Support {formatPrice(markup.support.price)}</li> : null}
-        {toggles.liquidations ? (
-          <li data-level="liquidation">
-            {liqLabel}
-            {markup.liquidations.above ? ` · above ${formatPrice(markup.liquidations.above.price)}` : ""}
-            {markup.liquidations.below ? ` · below ${formatPrice(markup.liquidations.below.price)}` : ""}
+        {liqMarks.map((mark) => (
+          <li key={`${mark.side}-${mark.price}`} data-level="liquidation">
+            {liquidationLabel(markup.liquidations.source, mark.side, mark.price)}
           </li>
-        ) : null}
+        ))}
       </ul>
       <p className="mt-1 text-xs leading-relaxed text-muted" data-analyst-notes>
         {markup.notes}
