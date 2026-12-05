@@ -20,7 +20,7 @@ import { formatRangeLabel } from "./format";
 import { loadSellers } from "./helius";
 import { detectMoments } from "./moments";
 import { rankCategories } from "./categories";
-import { chartBlurb, describeMove, headlineBlurb, movedBlurb, newsBlurb, sellersBlurb } from "./narrative";
+import { chartBlurb, describeMove, headlineBlurb, movedBlurb, newsBlurb, NO_SOLANA_SELLERS, sellersBlurb } from "./narrative";
 import { loadNews } from "./news";
 import { ensureCredit, templatePost } from "./post";
 import { presetLabel, resolveWindow } from "./range";
@@ -261,7 +261,7 @@ export async function buildLiveStory(input: StoryQuery): Promise<Story> {
           }))
       : Promise.resolve({
           status: "unavailable" as const,
-          reason: "This token has no Solana mint on CoinGecko, so wallet-level sellers aren't available.",
+          reason: NO_SOLANA_SELLERS,
           rows: [],
         }),
     loadNews(coin.id, coin.symbol, from, to, {

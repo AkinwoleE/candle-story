@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { FeaturedTape } from "@/components/landing/FeaturedTape";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import type { Story } from "@/lib/types";
 
 const FEATURES = [
   {
@@ -28,7 +30,7 @@ const FEATURES = [
   },
   {
     title: "See what moved with it",
-    copy: "Compare the token with its CoinGecko baskets and with SOL. Same direction, or a solo print.",
+    copy: "Compare the token with its CoinGecko baskets and a benchmark. Same direction, or a solo print.",
     image: "/mascot/spark-turnaround.jpg",
     alt: "Spark turning around",
   },
@@ -40,7 +42,7 @@ const FEATURES = [
   },
 ];
 
-export function LandingPage() {
+export function LandingPage({ story }: { story: Story }) {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-4 sm:px-6">
       <header className="pill-nav sticky top-3 z-30 flex items-center justify-between gap-3 px-3 py-2">
@@ -61,20 +63,19 @@ export function LandingPage() {
         </div>
       </header>
 
-      <section className="mt-10 grid items-center gap-8 md:grid-cols-[1.1fr_0.9fr]">
+      <section className="mt-10 grid items-center gap-8 md:grid-cols-[1.05fr_0.95fr]">
         <div>
           <p className="font-mono text-xs tracking-[0.22em] text-lavender uppercase">A desk for the move</p>
           <h1 className="mt-3 font-serif text-5xl leading-none text-ink sm:text-7xl">Every candle has a story. Spark helps you read it.</h1>
           <p className="mt-5 max-w-xl text-lg text-muted">
-            Search a token and a window. Get the price path, the wallets that sold, and the headlines from around the same time, ready to post.
+            Search a token and a window. The featured tape is Bitcoin: the path, the marked levels, and the headlines from around the same time.
           </p>
           <Link href="/app" className="cta mt-6 inline-block">
             Analytics Dashboard
           </Link>
+          <img src="/mascot/spark-wave.png" alt="Spark the purple gecko waving hello" className="spark-outline mt-8 h-40 w-auto sm:h-48" />
         </div>
-        <div className="soft-card flex items-end justify-center bg-paper-2 p-6">
-          <img src="/mascot/spark-wave.png" alt="Spark the purple gecko waving hello" className="spark-outline h-80 w-auto object-contain sm:h-[28rem]" />
-        </div>
+        <FeaturedTape story={story} />
       </section>
 
       <section id="features" className="mt-16 grid gap-5 md:grid-cols-2">
