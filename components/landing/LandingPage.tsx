@@ -42,10 +42,10 @@ const FEATURES = [
 
 export function LandingPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-20 pt-4 sm:px-6">
-      <header className="pill-nav sticky top-3 z-30 flex items-center justify-between gap-3 px-3 py-2">
-        <Link href="/" className="flex items-center gap-2 font-serif text-lg">
-          <img src="/logo/logo-icon.svg" alt="" className="h-9 w-9" />
+    <div className="mx-auto max-w-6xl px-3 pb-20 pt-4 sm:px-6">
+      <header className="pill-nav sticky top-3 z-30 flex items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
+        <Link href="/" className="flex shrink-0 items-center gap-1.5 font-serif text-base whitespace-nowrap sm:gap-2 sm:text-lg">
+          <img src="/logo/logo-icon.svg" alt="" className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
           Candle Story
         </Link>
         <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
@@ -53,10 +53,11 @@ export function LandingPage() {
           <a href="#spark">Spark</a>
           <a href="#export">Export</a>
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <ThemeToggle />
-          <Link href="/app" className="cta text-sm sm:text-base">
-            Analytics Dashboard
+          <Link href="/app" aria-label="Analytics Dashboard" className="cta px-3! py-2! text-sm leading-none whitespace-nowrap sm:px-[1.15rem]! sm:py-[0.7rem]! sm:text-base">
+            <span className="sm:hidden">Dashboards</span>
+            <span className="hidden sm:inline">Analytics Dashboard</span>
           </Link>
         </div>
       </header>

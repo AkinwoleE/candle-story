@@ -205,16 +205,16 @@ export function StoryApp() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="mx-auto min-h-screen max-w-[1500px] px-4 py-3 sm:px-6">
+    <div className="mx-auto min-h-screen max-w-[1500px] px-3 py-3 sm:px-6">
       <Confetti burst={burst} />
-      <header className="pill-nav flex shrink-0 items-center justify-between gap-3 px-3 py-2">
-        <Link href="/" className="flex items-center gap-2 font-serif text-lg">
-          <img src="/logo/logo-icon.svg" alt="" className="h-9 w-9" />
+      <header className="pill-nav flex shrink-0 items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
+        <Link href="/" className="flex shrink-0 items-center gap-1.5 font-serif text-base whitespace-nowrap sm:gap-2 sm:text-lg">
+          <img src="/logo/logo-icon.svg" alt="" className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
           Candle Story
         </Link>
         <p className="hidden font-mono text-[11px] tracking-[0.18em] text-faint uppercase sm:block">Data by CoinGecko</p>
-        <div className="flex items-center gap-2">
-          <button type="button" className="btn" aria-label="Ask Spark for help" onClick={() => window.dispatchEvent(new Event("spark-help"))}>
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <button type="button" className="btn h-9 w-9 shrink-0 px-0! sm:h-auto sm:w-auto sm:px-[0.85rem]!" aria-label="Ask Spark for help" onClick={() => window.dispatchEvent(new Event("spark-help"))}>
             ?
           </button>
           <ThemeToggle />
