@@ -209,8 +209,8 @@ export function StoryApp() {
       <Confetti burst={burst} />
       <header className="pill-nav flex shrink-0 items-center justify-between gap-3 px-3 py-2">
         <Link href="/" className="flex items-center gap-2 font-serif text-lg">
-          <img src="/mascot/spark-portrait.png" alt="" className="spark-outline h-9 w-9 object-contain" />
-          Home
+          <img src="/logo/logo-icon.svg" alt="" className="h-9 w-9" />
+          Candle Story
         </Link>
         <p className="hidden font-mono text-[11px] tracking-[0.18em] text-faint uppercase sm:block">Data by CoinGecko</p>
         <div className="flex items-center gap-2">

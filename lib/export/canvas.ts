@@ -68,14 +68,40 @@ export function fillBackground(ctx: CanvasRenderingContext2D, w: number, h: numb
   ctx.fillRect(0, 0, w, h);
 }
 
+let brandLogo: HTMLImageElement | null = null;
+
+export function loadBrandLogo(): Promise<void> {
+  if (typeof Image === "undefined") return Promise.resolve();
+  if (brandLogo?.complete && brandLogo.naturalWidth) return Promise.resolve();
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      brandLogo = image;
+      resolve();
+    };
+    image.onerror = () => resolve();
+    image.src = "/logo/logo-icon.svg";
+  });
+}
+
+export function drawBrandMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  if (!brandLogo?.complete || !brandLogo.naturalWidth) return;
+  ctx.drawImage(brandLogo, x, y, size, size);
+}
+
 export function footer(ctx: CanvasRenderingContext2D, fonts: BrandFonts, w: number, h: number, margin: number) {
   ctx.font = font(fonts.mono, Math.max(14, Math.round(w * 0.014)), 400);
   ctx.fillStyle = FAINT;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.fillText("DATA BY COINGECKO", margin, h - margin * 0.55);
+  const label = "CANDLE STORY";
+  const labelWidth = ctx.measureText(label).width;
+  const size = Math.max(16, Math.round(w * 0.02));
+  const textX = w - margin;
+  drawBrandMark(ctx, textX - labelWidth - size - 8, h - margin * 0.55 - size + 4, size);
   ctx.textAlign = "right";
-  ctx.fillText("CANDLE STORY", w - margin, h - margin * 0.55);
+  ctx.fillText(label, textX, h - margin * 0.55);
 }
 
 export async function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {

@@ -45,7 +45,7 @@ export function LandingPage() {
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-4 sm:px-6">
       <header className="pill-nav sticky top-3 z-30 flex items-center justify-between gap-3 px-3 py-2">
         <Link href="/" className="flex items-center gap-2 font-serif text-lg">
-          <img src="/mascot/spark-portrait.png" alt="" className="spark-outline h-10 w-10 object-contain" />
+          <img src="/logo/logo-icon.svg" alt="" className="h-9 w-9" />
           Candle Story
         </Link>
         <nav className="hidden items-center gap-6 text-sm text-muted md:flex">

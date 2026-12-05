@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { frameAt, momentFractions, totalMs } from "@/lib/export/plan";
+import { loadBrandLogo } from "@/lib/export/canvas";
 import { drawFrame, videoSize, type Aspect } from "@/lib/export/video";
 import { buildMarkup, type ChartMarkup, type OverlayToggles } from "@/lib/markup";
 import type { Story } from "@/lib/types";
@@ -45,6 +46,8 @@ export function StoryPreview({ story, playToken, toggles, markup }: { story: Sto
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    let cancelled = false;
+    let frame = 0;
     const size = videoSize(aspect);
     canvas.width = size.w;
     canvas.height = size.h;
@@ -54,23 +57,28 @@ export function StoryPreview({ story, playToken, toggles, markup }: { story: Sto
     );
     const total = totalMs(fractions.length);
     const view = { toggles, markup: markup ?? buildMarkup(story.candles) };
-    if (!playing) {
-      drawFrame(canvas, story, frameAt(reduce ? total - 50 : 0, fractions), view);
-      return;
-    }
-    const started = performance.now();
-    let frame = 0;
-    const step = (now: number) => {
-      const state = frameAt(now - started, fractions);
-      drawFrame(canvas, story, state, view);
-      if (state.done) {
-        setPlaying(false);
+    void loadBrandLogo().then(() => {
+      if (cancelled) return;
+      if (!playing) {
+        drawFrame(canvas, story, frameAt(reduce ? total - 50 : 0, fractions), view);
         return;
       }
+      const started = performance.now();
+      const step = (now: number) => {
+        const state = frameAt(now - started, fractions);
+        drawFrame(canvas, story, state, view);
+        if (state.done) {
+          setPlaying(false);
+          return;
+        }
+        frame = requestAnimationFrame(step);
+      };
       frame = requestAnimationFrame(step);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
     };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
   }, [playing, aspect, story, reduce, toggles, markup]);
 
   return (

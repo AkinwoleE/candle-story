@@ -1,7 +1,7 @@
 import { formatCompact, formatPct, formatPrice, formatStamp } from "../format";
 import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "../markup";
 import type { Candle, Story } from "../types";
-import { BG, DOWN, FAINT, GOLD, INK, MUTED, UP, fillBackground, font, footer, readFonts, roundRect, wrap, type BrandFonts } from "./canvas";
+import { BG, DOWN, FAINT, GOLD, INK, MUTED, UP, drawBrandMark, fillBackground, font, footer, loadBrandLogo, readFonts, roundRect, wrap, type BrandFonts } from "./canvas";
 import { paintMarkup, paintNewsCards } from "./overlays";
 import { matchNewsToDumps } from "../newsPins";
 import { frameAt, momentFractions, totalMs, type FrameState } from "./plan";
@@ -73,7 +73,8 @@ function drawIntro(ctx: CanvasRenderingContext2D, fonts: BrandFonts, story: Stor
   ctx.textBaseline = "top";
   ctx.fillStyle = GOLD;
   ctx.font = font(fonts.mono, 16, 500);
-  ctx.fillText("CANDLE STORY", cardX + 28, cardY + 24);
+  drawBrandMark(ctx, cardX + 28, cardY + 18, 22);
+  ctx.fillText("CANDLE STORY", cardX + 56, cardY + 24);
   ctx.fillStyle = INK;
   ctx.font = font(fonts.serif, portrait ? 64 : 72, 700);
   ctx.fillText(story.token.symbol, cardX + 28, cardY + 52);
@@ -94,7 +95,8 @@ function drawEnd(ctx: CanvasRenderingContext2D, fonts: BrandFonts, story: Story,
   ctx.textBaseline = "top";
   ctx.fillStyle = GOLD;
   ctx.font = font(fonts.mono, 16, 500);
-  ctx.fillText("CANDLE STORY", margin, portrait ? 280 : 170);
+  drawBrandMark(ctx, margin, (portrait ? 280 : 170) - 2, 28);
+  ctx.fillText("CANDLE STORY", margin + 36, portrait ? 280 : 170);
   ctx.fillStyle = INK;
   ctx.font = font(fonts.serif, portrait ? 84 : 92, 560);
   ctx.fillText(story.token.symbol, margin, portrait ? 320 : 210);
@@ -138,7 +140,8 @@ function drawChart(
   ctx.textAlign = "left";
   ctx.fillStyle = GOLD;
   ctx.font = font(fonts.mono, 13, 500);
-  ctx.fillText("CANDLE STORY", margin, 28);
+  drawBrandMark(ctx, margin, 14, 18);
+  ctx.fillText("CANDLE STORY", margin + 24, 28);
   ctx.textAlign = "right";
   ctx.fillStyle = FAINT;
   ctx.fillText("DATA BY COINGECKO", w - margin, 28);
@@ -365,6 +368,7 @@ export async function recordStory(
   const chosen = pickVideoMime();
   if (!chosen) throw new Error("This browser can't record video. Try Chrome.");
   await document.fonts.ready;
+  await loadBrandLogo();
 
   const fractions = momentFractions(
     story.candles.map((candle) => candle.time),

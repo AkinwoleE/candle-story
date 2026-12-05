@@ -11,6 +11,7 @@ import {
   MUTED,
   UP,
   canvasBlob,
+  loadBrandLogo,
   fillBackground,
   font,
   footer,
@@ -34,6 +35,7 @@ export async function renderCard(
   view?: { toggles: OverlayToggles; markup: ChartMarkup },
 ): Promise<Blob> {
   await document.fonts.ready;
+  await loadBrandLogo();
   const { w, h } = CARD_PIXELS[size];
   const canvas = document.createElement("canvas");
   canvas.width = w;
