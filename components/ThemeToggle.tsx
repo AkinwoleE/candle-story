@@ -23,7 +23,7 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label={light ? "Switch to night" : "Switch to day"}
-      className="grid h-11 w-11 place-items-center rounded-full border border-line bg-paper text-lg"
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-paper text-base sm:h-11 sm:w-11 sm:text-lg"
     >
       {light ? "🌙" : "☀️"}
     </button>

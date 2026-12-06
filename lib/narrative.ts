@@ -1,6 +1,9 @@
 import { formatCompact, formatMultiple, formatPct, formatPrice, formatRangeLabel, formatStamp, shortWallet } from "./format";
 import type { CategoryMove, Story } from "./types";
 
+export const NO_SOLANA_SELLERS =
+  "This token has no Solana mint on CoinGecko, so wallet-level sellers aren't available.";
+
 export function describeMove(input: {
   symbol: string;
   tokenPct: number;

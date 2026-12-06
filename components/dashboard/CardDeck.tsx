@@ -7,43 +7,33 @@ import { motion, useReducedMotion } from "framer-motion";
 export interface DeckCard {
   id: string;
   title: string;
+  span?: "full";
   preview: ReactNode;
   detail: ReactNode;
 }
 
-export interface DeckPage {
-  id: string;
-  label: string;
-  cards: DeckCard[];
-}
-
 export function CardDeck({
-  pages,
+  cards,
   focusId,
   focusToken,
 }: {
-  pages: DeckPage[];
+  cards: DeckCard[];
   focusId?: string | null;
   focusToken?: number;
 }) {
   const reduce = useReducedMotion();
-  const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const current = pages[page] ?? pages[0];
-  const openCard = current?.cards.find((card) => card.id === openId) ?? pages.flatMap((entry) => entry.cards).find((card) => card.id === openId) ?? null;
+  const openCard = cards.find((card) => card.id === openId) ?? null;
 
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!focusId || !focusToken) return;
-    const index = pages.findIndex((entry) => entry.cards.some((card) => card.id === focusId));
-    if (index >= 0) setPage(index);
     setOpenId(focusId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusToken]);
+  }, [focusId, focusToken]);
 
   useEffect(() => {
     if (!openId) return;
@@ -81,48 +71,33 @@ export function CardDeck({
   }, [openId]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
-        {pages.map((entry, index) => (
-          <button
-            key={entry.id}
-            type="button"
-            aria-pressed={index === page}
-            className={`rounded-full px-4 py-2 font-serif text-sm ${index === page ? "bg-lavender text-white" : "border border-line text-muted"}`}
-            onClick={() => {
-              setPage(index);
-              setOpenId(null);
-            }}
-          >
-            {entry.label}
-          </button>
-        ))}
-      </div>
-      <div className="relative grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-2 md:grid-rows-2">
-        {current.cards.map((card) => {
+    <div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map((card) => {
           const lifted = hovered === card.id && !reduce;
           return (
             <motion.article
               key={card.id}
               id={card.id}
-              className="soft-card min-h-52 overflow-hidden bg-paper p-4"
-              style={{ zIndex: lifted ? 5 : 1, boxShadow: lifted ? "0 22px 50px color-mix(in srgb, var(--lavender) 35%, transparent)" : undefined }}
+              className={`soft-card bg-paper p-3 ${card.span === "full" ? "xl:col-span-4" : ""}`}
+              style={{ zIndex: lifted ? 5 : 1, boxShadow: lifted ? "0 18px 40px color-mix(in srgb, var(--lavender) 32%, transparent)" : undefined }}
               onMouseEnter={() => setHovered(card.id)}
               onMouseLeave={() => setHovered((currentId) => (currentId === card.id ? null : currentId))}
-              animate={{ scale: lifted ? 1.08 : 1 }}
+              onClick={(event) => {
+                const target = event.target as HTMLElement;
+                if (target.closest("[data-keep], a, button")) return;
+                setOpenId(card.id);
+              }}
+              animate={{ scale: lifted ? 1.06 : 1 }}
               transition={{ type: "spring", stiffness: 320, damping: 22 }}
             >
-              <button
-                type="button"
-                className="flex h-full w-full flex-col text-left"
-                onClick={() => setOpenId(card.id)}
-                onFocus={() => setHovered(card.id)}
-                onBlur={() => setHovered((currentId) => (currentId === card.id ? null : currentId))}
-              >
-                <p className="font-serif text-xl">{card.title}</p>
-                <div className="mt-2">{card.preview}</div>
-                {lifted ? <p className="mt-auto pt-3 text-xs text-lavender">Click to open</p> : null}
-              </button>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="font-serif text-lg leading-none">{card.title}</h2>
+                <button type="button" className="btn px-2 py-1 text-xs" onClick={() => setOpenId(card.id)}>
+                  Open
+                </button>
+              </div>
+              <div className="text-[13px] leading-snug">{card.preview}</div>
             </motion.article>
           );
         })}
@@ -136,7 +111,7 @@ export function CardDeck({
                 role="dialog"
                 aria-modal="true"
                 aria-label={openCard.title}
-                className="relative z-10 max-h-[min(88vh,900px)] w-full max-w-4xl overflow-y-auto rounded-[2rem] border border-line bg-paper p-5 shadow-2xl sm:p-7"
+                className="relative z-10 max-h-[min(88vh,900px)] w-full max-w-5xl overflow-y-auto rounded-[2rem] border border-line bg-paper p-5 shadow-2xl sm:p-7"
               >
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <h2 className="font-serif text-2xl">{openCard.title}</h2>

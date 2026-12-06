@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { detectMoments } from "../lib/moments.ts";
+import { buildMarkup } from "../lib/markup.ts";
 import { buildMockStory } from "../lib/mock.ts";
+import { NO_SOLANA_SELLERS } from "../lib/narrative.ts";
 import { templatePost } from "../lib/post.ts";
 import { frameAt, momentFractions, totalMs } from "../lib/export/plan.ts";
 import type { Candle } from "../lib/types.ts";
@@ -48,6 +50,27 @@ test("BONK sample story fills every section and credits CoinGecko", () => {
   assert.match(story.post.caption, /Data by CoinGecko/);
   assert.ok(story.post.thread.every((line) => line.length <= 280));
   assert.equal(story.token.mint, "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+});
+
+test("BTC sample is Bitcoin, skips Solana sellers, and marks the tape", () => {
+  const story = buildMockStory({ q: "BTC", id: "bitcoin", range: "7d" }, "flag");
+  assert.equal(story.token.symbol, "BTC");
+  assert.equal(story.token.name, "Bitcoin");
+  assert.equal(story.token.chain, "other");
+  assert.equal(story.token.mint, null);
+  assert.equal(story.sellers.status, "unavailable");
+  assert.equal(story.sellers.rows.length, 0);
+  assert.equal(story.sellers.reason, NO_SOLANA_SELLERS);
+  assert.ok(story.news.items.some((item) => /bitcoin/i.test(item.title)));
+  assert.ok(story.movedWith.categories.length >= 1);
+  const markup = buildMarkup(story.candles);
+  const last = story.candles[story.candles.length - 1].close;
+  assert.ok(markup.blocks.length >= 1);
+  assert.ok(markup.resistance && markup.resistance.price > last);
+  assert.ok(markup.support && markup.support.price < last);
+  assert.equal(markup.liquidations.source, "estimated");
+  assert.match(markup.liquidations.note, /Estimated liquidation levels/);
+  assert.match(story.blurbs.headline, /Bitcoin \(BTC\)/);
 });
 
 test("mint search resolves WIF and an unknown query fails clearly", () => {

@@ -16,7 +16,11 @@ interface Step {
 const STEPS: Step[] = [
   { id: "hello", pose: "wave", edge: "left", text: "I'm Spark. I'll walk the tape with you, one card at a time." },
   { id: "score", pose: "point", edge: "right", text: "Dump Score is how violent the window was. Ripple is quiet. Tsunami is a big move. It is a reading, not a forecast." },
-  { id: "chart", pose: "point", edge: "bottom", text: "Play the tape to step through the marked turns. Each card unlocks when you reach it." },
+  { id: "chart", pose: "point", edge: "bottom", text: "Play the tape to step through the marked turns. The chart opens already marked up." },
+  { id: "blocks", pose: "point", edge: "left", text: "Order blocks are the last opposite candle before a strong push. Green boxes are where buyers last printed. Red boxes are where sellers did. A box stops when price trades back through it." },
+  { id: "levels", pose: "point", edge: "right", text: "Resistance is the strongest shelf of old highs above the last price. Support is the nearest major shelf below. A crowded volume price can set that shelf." },
+  { id: "liq", pose: "think", edge: "bottom", text: "The heat is where leveraged longs and shorts would be forced out. If it says estimated, it is a model from this window's volume, not an exchange feed." },
+  { id: "news", pose: "peek", edge: "right", text: "News cards sit on the big drops. Each one is a headline published around that same time. It is not a cause." },
   { id: "whales", pose: "point", edge: "left", text: "The whale board ranks wallets that sold the most in the sampled hours. Tiers follow their share of that sell flow." },
   { id: "clues", pose: "think", edge: "right", text: "Clues are headlines from around the same time. They sit beside the move. They are not a cause." },
   { id: "moved", pose: "point", edge: "bottom", text: "What moved with it compares the token with its baskets and SOL, so you can see a solo move or a sector move." },
@@ -74,8 +78,18 @@ export function SparkGuide({
       setMode("help");
       setStep(0);
     };
+    const overlays = () => {
+      const index = STEPS.findIndex((item) => item.id === "blocks");
+      setHidden(false);
+      setMode("tour");
+      setStep(index >= 0 ? index : 0);
+    };
     window.addEventListener("spark-help", open);
-    return () => window.removeEventListener("spark-help", open);
+    window.addEventListener("spark-overlays", overlays);
+    return () => {
+      window.removeEventListener("spark-help", open);
+      window.removeEventListener("spark-overlays", overlays);
+    };
   }, []);
 
   useEffect(() => {
@@ -224,7 +238,7 @@ function Sprite({ pose, edge, popKey, reduce }: { pose: Pose; edge: Edge; popKey
       src={POSE_SRC[pose]}
       alt=""
       data-spark-sprite=""
-      className="h-36 w-auto drop-shadow-xl sm:h-44"
+      className="spark-outline h-36 w-auto sm:h-44"
       style={{ transform: `translate(${frame.x}px, ${frame.y}px) rotate(${frame.rotate}deg)`, opacity: frame.opacity }}
     />
   );

@@ -1,7 +1,15 @@
 import { formatCompact, formatPct, formatPrice, formatStamp } from "../format";
+import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "../markup";
 import type { Candle, Story } from "../types";
-import { BG, DOWN, FAINT, GOLD, INK, MUTED, UP, fillBackground, font, footer, readFonts, roundRect, wrap, type BrandFonts } from "./canvas";
+import { BG, DOWN, FAINT, GOLD, INK, MUTED, UP, drawBrandMark, fillBackground, font, footer, loadBrandLogo, readFonts, roundRect, wrap, type BrandFonts } from "./canvas";
+import { paintMarkup, paintNewsCards } from "./overlays";
+import { matchNewsToDumps } from "../newsPins";
 import { frameAt, momentFractions, totalMs, type FrameState } from "./plan";
+
+export interface FrameView {
+  toggles: OverlayToggles;
+  markup: ChartMarkup;
+}
 
 export type Aspect = "16:9" | "9:16";
 
@@ -23,17 +31,18 @@ export function pickVideoMime(): { mime: string; ext: "mp4" | "webm" } | null {
   return options.find((option) => MediaRecorder.isTypeSupported(option.mime)) ?? null;
 }
 
-export function drawFrame(canvas: HTMLCanvasElement, story: Story, state: FrameState) {
+export function drawFrame(canvas: HTMLCanvasElement, story: Story, state: FrameState, view?: FrameView) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const fonts = readFonts();
+  const drawn = view ?? { toggles: PRO_VIEW, markup: buildMarkup(story.candles) };
   const { width: w, height: h } = canvas;
-  if (state.phase === "intro") drawIntro(ctx, fonts, story, w, h);
+  if (state.phase === "intro") drawIntro(ctx, fonts, story, w, h, drawn);
   else if (state.phase === "end") drawEnd(ctx, fonts, story, w, h);
-  else drawChart(ctx, fonts, story, w, h, state);
+  else drawChart(ctx, fonts, story, w, h, state, drawn);
 }
 
-function drawIntro(ctx: CanvasRenderingContext2D, fonts: BrandFonts, story: Story, w: number, h: number) {
+function drawIntro(ctx: CanvasRenderingContext2D, fonts: BrandFonts, story: Story, w: number, h: number, view: FrameView) {
   fillBackground(ctx, w, h);
   const portrait = h > w;
   const margin = portrait ? 36 : 56;
@@ -47,6 +56,7 @@ function drawIntro(ctx: CanvasRenderingContext2D, fonts: BrandFonts, story: Stor
     { x: margin, y: portrait ? 200 : 120, w: w - margin * 2, h: portrait ? 760 : 460 },
     { phase: "chart", progress: 1, holdIndex: null, pulse: 0, done: false },
     accent,
+    view,
   );
   ctx.restore();
   const cardW = Math.min(w - margin * 2, portrait ? w - 72 : 760);
@@ -63,7 +73,8 @@ function drawIntro(ctx: CanvasRenderingContext2D, fonts: BrandFonts, story: Stor
   ctx.textBaseline = "top";
   ctx.fillStyle = GOLD;
   ctx.font = font(fonts.mono, 16, 500);
-  ctx.fillText("CANDLE STORY", cardX + 28, cardY + 24);
+  drawBrandMark(ctx, cardX + 28, cardY + 18, 22);
+  ctx.fillText("CANDLE STORY", cardX + 56, cardY + 24);
   ctx.fillStyle = INK;
   ctx.font = font(fonts.serif, portrait ? 64 : 72, 700);
   ctx.fillText(story.token.symbol, cardX + 28, cardY + 52);
@@ -84,7 +95,8 @@ function drawEnd(ctx: CanvasRenderingContext2D, fonts: BrandFonts, story: Story,
   ctx.textBaseline = "top";
   ctx.fillStyle = GOLD;
   ctx.font = font(fonts.mono, 16, 500);
-  ctx.fillText("CANDLE STORY", margin, portrait ? 280 : 170);
+  drawBrandMark(ctx, margin, (portrait ? 280 : 170) - 2, 28);
+  ctx.fillText("CANDLE STORY", margin + 36, portrait ? 280 : 170);
   ctx.fillStyle = INK;
   ctx.font = font(fonts.serif, portrait ? 84 : 92, 560);
   ctx.fillText(story.token.symbol, margin, portrait ? 320 : 210);
@@ -114,6 +126,7 @@ function drawChart(
   w: number,
   h: number,
   state: FrameState,
+  view: FrameView,
 ) {
   fillBackground(ctx, w, h);
   const portrait = h > w;
@@ -127,7 +140,8 @@ function drawChart(
   ctx.textAlign = "left";
   ctx.fillStyle = GOLD;
   ctx.font = font(fonts.mono, 13, 500);
-  ctx.fillText("CANDLE STORY", margin, 28);
+  drawBrandMark(ctx, margin, 14, 18);
+  ctx.fillText("CANDLE STORY", margin + 24, 28);
   ctx.textAlign = "right";
   ctx.fillStyle = FAINT;
   ctx.fillText("DATA BY COINGECKO", w - margin, 28);
@@ -146,7 +160,7 @@ function drawChart(
   const chartTop = portrait ? 188 : 168;
   const chartH = portrait ? 760 : 360;
   const chart = { x: margin, y: chartTop, w: w - margin * 2, h: chartH };
-  paintSeries(ctx, fonts, story, chart, state, accent);
+  paintSeries(ctx, fonts, story, chart, state, accent, view);
 
   const hold = state.holdIndex != null ? nearestMoment(story, state.progress) : null;
   if (hold) {
@@ -177,6 +191,19 @@ function drawChart(
     ctx.font = font(fonts.mono, 13, 400);
     ctx.textAlign = "left";
     ctx.fillText("24h volume · price from CoinGecko", margin, h - 36);
+  }
+  if (view.toggles.news) {
+    const pins = matchNewsToDumps({
+      candles: story.candles,
+      moments: story.moments,
+      news: story.news.items,
+      symbol: story.token.symbol,
+      name: story.token.name,
+      categories: story.movedWith.categories.map((category) => category.name),
+      windowMs: story.window.to - story.window.from,
+    });
+    const volumeH = Math.round(chart.h * 0.22);
+    paintNewsCards(ctx, story.candles, { x: chart.x, y: chart.y, w: chart.w, h: chart.h - volumeH - 16 }, pins, state.progress);
   }
 }
 
@@ -214,6 +241,7 @@ function paintSeries(
   rect: { x: number; y: number; w: number; h: number },
   state: FrameState,
   accent: string,
+  view: FrameView,
 ) {
   const candles = story.candles;
   if (candles.length < 2) return;
@@ -256,8 +284,10 @@ function paintSeries(
     ctx.fillText(formatPrice(price), rect.x + 8, y - 6);
   }
 
+  paintMarkup(ctx, candles, { x: rect.x, y: rect.y, w: rect.w, h: plotH }, view.toggles, view.markup);
+
   const volTop = rect.y + plotH + 16;
-  for (let i = 0; i < n; i++) {
+  if (view.toggles.volume) for (let i = 0; i < n; i++) {
     const bw = Math.max(1, rect.w / n - 1);
     const bh = (candles[i].volume / maxVol) * (volumeH - 8);
     ctx.fillStyle = "rgba(228,177,90,0.16)";
@@ -270,7 +300,7 @@ function paintSeries(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  for (let i = 0; i < n; i++) {
+  if (view.toggles.volume) for (let i = 0; i < n; i++) {
     if (i > last) break;
     const bw = Math.max(1, rect.w / n - 1);
     const bh = (candles[i].volume / maxVol) * (volumeH - 8);
@@ -310,7 +340,7 @@ function paintSeries(
   ctx.arc(tipX, tipY, 5, 0, Math.PI * 2);
   ctx.fill();
 
-  story.moments.forEach((moment) => {
+  if (view.toggles.moves) story.moments.forEach((moment) => {
     const pos = (moment.time - candles[0].time) / (candles[candles.length - 1].time - candles[0].time || 1);
     if (pos > state.progress + 0.001) return;
     const mi = Math.round(pos * (n - 1));
@@ -334,14 +364,28 @@ export async function recordStory(
   canvas: HTMLCanvasElement,
   story: Story,
   onProgress?: (ratio: number) => void,
+  view?: FrameView,
 ): Promise<{ blob: Blob; ext: "mp4" | "webm" }> {
   const chosen = pickVideoMime();
   if (!chosen) throw new Error("This browser can't record video. Try Chrome.");
   await document.fonts.ready;
+  await loadBrandLogo();
 
+  const newsTimes =
+    !view || view.toggles.news
+      ? matchNewsToDumps({
+          candles: story.candles,
+          moments: story.moments,
+          news: story.news.items,
+          symbol: story.token.symbol,
+          name: story.token.name,
+          categories: story.movedWith.categories.map((category) => category.name),
+          windowMs: story.window.to - story.window.from,
+        }).map((pin) => pin.time)
+      : [];
   const fractions = momentFractions(
     story.candles.map((candle) => candle.time),
-    story.moments.map((moment) => moment.time),
+    [...story.moments.map((moment) => moment.time), ...newsTimes],
   );
   const total = totalMs(fractions.length);
   const manual = canvas.captureStream(0);
@@ -363,7 +407,7 @@ export async function recordStory(
     recorder.onerror = () => reject(new Error("The recorder failed."));
   });
 
-  drawFrame(canvas, story, frameAt(0, fractions));
+  drawFrame(canvas, story, frameAt(0, fractions), view);
   if (track && typeof track.requestFrame === "function") track.requestFrame();
   recorder.start(200);
 
@@ -378,7 +422,7 @@ export async function recordStory(
       lastPaint = now;
       const elapsed = now - started;
       const state = frameAt(elapsed, fractions);
-      drawFrame(canvas, story, state);
+      drawFrame(canvas, story, state, view);
       if (manualFrames && track) track.requestFrame();
       onProgress?.(Math.min(0.99, elapsed / total));
       if (state.done) {

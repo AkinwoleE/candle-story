@@ -1,6 +1,6 @@
 import { formatRangeLabel } from "./format";
 import { detectMoments } from "./moments";
-import { headlineBlurb, chartBlurb, describeMove, sellersBlurb, newsBlurb, movedBlurb } from "./narrative";
+import { headlineBlurb, chartBlurb, describeMove, sellersBlurb, newsBlurb, movedBlurb, NO_SOLANA_SELLERS } from "./narrative";
 import { templatePost } from "./post";
 import { FIXTURE_END, presetLabel, resolveWindow } from "./range";
 import type { Candle, CategoryMove, OverlayPoint, RangePreset, SearchHit, Story, StoryQuery } from "./types";
@@ -29,7 +29,8 @@ interface Fixture {
   id: string;
   symbol: string;
   name: string;
-  mint: string;
+  mint: string | null;
+  chain: "solana" | "other";
   supply: number;
   ath: number;
   price: Anchor[];
@@ -47,6 +48,7 @@ const BONK: Fixture = {
   symbol: "BONK",
   name: "Bonk",
   mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+  chain: "solana",
   supply: 77_400_000_000_000,
   ath: 0.00005825,
   price: [
@@ -165,6 +167,7 @@ const WIF: Fixture = {
   symbol: "WIF",
   name: "dogwifhat",
   mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+  chain: "solana",
   supply: 998_926_392,
   ath: 4.83,
   price: [
@@ -207,6 +210,7 @@ const POPCAT: Fixture = {
   symbol: "POPCAT",
   name: "Popcat",
   mint: "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+  chain: "solana",
   supply: 979_980_000,
   ath: 1.95,
   price: [
@@ -243,6 +247,7 @@ const SOL: Fixture = {
   symbol: "SOL",
   name: "Solana",
   mint: "So11111111111111111111111111111111111111112",
+  chain: "solana",
   supply: 480_000_000,
   ath: 263.8,
   price: [
@@ -301,7 +306,100 @@ const SOL: Fixture = {
   ],
 };
 
-export const FIXTURES: Fixture[] = [BONK, WIF, POPCAT, SOL];
+const BTC: Fixture = {
+  id: "bitcoin",
+  symbol: "BTC",
+  name: "Bitcoin",
+  mint: null,
+  chain: "other",
+  supply: 19_780_000,
+  ath: 103_900,
+  price: [
+    { h: 0, v: 62_400 },
+    { h: 360, v: 69_200 },
+    { h: 640, v: 59_800 },
+    { h: 900, v: 74_600 },
+    { h: 1100, v: 87_400 },
+    { h: 1272, v: 91_200 },
+    { h: 1310, v: 96_800 },
+    { h: 1324, v: 95_400 },
+    { h: 1325, v: 102_800 },
+    { h: 1368, v: 103_400 },
+    { h: 1387, v: 99_600 },
+    { h: 1388, v: 94_100 },
+    { h: 1410, v: 98_600 },
+    { h: 1440, v: 97_200 },
+  ],
+  volume: [
+    { h: 0, v: 28_000_000_000 },
+    { h: 1100, v: 42_000_000_000 },
+    { h: 1325, v: 86_000_000_000 },
+    { h: 1368, v: 71_000_000_000 },
+    { h: 1388, v: 94_000_000_000 },
+    { h: 1440, v: 48_000_000_000 },
+  ],
+  benchmark: {
+    id: "ethereum",
+    symbol: "ETH",
+    anchors: [
+      { h: 0, v: 2_420 },
+      { h: 900, v: 2_680 },
+      { h: 1272, v: 3_240 },
+      { h: 1325, v: 3_720 },
+      { h: 1368, v: 3_910 },
+      { h: 1388, v: 3_480 },
+      { h: 1440, v: 3_620 },
+    ],
+  },
+  categories: [
+    {
+      id: "layer-1",
+      name: "Layer 1",
+      anchors: [
+        { h: 0, v: 100 },
+        { h: 900, v: 108 },
+        { h: 1272, v: 116 },
+        { h: 1325, v: 124 },
+        { h: 1368, v: 127 },
+        { h: 1388, v: 119 },
+        { h: 1440, v: 121 },
+      ],
+      peers: [
+        { id: "ethereum", symbol: "ETH", name: "Ethereum", marketCap: 420_000_000_000, beta: 0.85 },
+        { id: "solana", symbol: "SOL", name: "Solana", marketCap: 90_000_000_000, beta: 1.15 },
+        { id: "binancecoin", symbol: "BNB", name: "BNB", marketCap: 95_000_000_000, beta: 0.55 },
+        { id: "avalanche-2", symbol: "AVAX", name: "Avalanche", marketCap: 16_000_000_000, beta: 1.05 },
+      ],
+    },
+    {
+      id: "proof-of-work-pow",
+      name: "Proof of Work",
+      anchors: [
+        { h: 0, v: 100 },
+        { h: 900, v: 104 },
+        { h: 1272, v: 109 },
+        { h: 1325, v: 114 },
+        { h: 1388, v: 108 },
+        { h: 1440, v: 110 },
+      ],
+      peers: [
+        { id: "litecoin", symbol: "LTC", name: "Litecoin", marketCap: 8_400_000_000, beta: 0.7 },
+        { id: "bitcoin-cash", symbol: "BCH", name: "Bitcoin Cash", marketCap: 9_200_000_000, beta: 0.75 },
+        { id: "dogecoin", symbol: "DOGE", name: "Dogecoin", marketCap: 42_000_000_000, beta: 0.9 },
+        { id: "kaspa", symbol: "KAS", name: "Kaspa", marketCap: 4_100_000_000, beta: 1.2 },
+      ],
+    },
+  ],
+  news: [
+    { title: "Bitcoin trades through $100,000 as spot volumes swell", source: "Sample Desk", hoursBeforeEnd: 120 },
+    { title: "ETF inflows stay positive while Bitcoin gives back part of the week", source: "Sample Wire", hoursBeforeEnd: 72 },
+    { title: "Traders watch the $94,000 shelf after a fast intraday dip in Bitcoin", source: "Sample Ledger", hoursBeforeEnd: 52 },
+    { title: "Dollar liquidity and rates sit beside a busy Bitcoin week", source: "Sample Desk", hoursBeforeEnd: 8 },
+  ],
+  sellers: [],
+};
+
+export const FIXTURES: Fixture[] = [BTC, BONK, WIF, POPCAT, SOL];
 
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
@@ -405,14 +503,14 @@ function pearson(a: number[], b: number[]): number | null {
 
 export function findFixture(query: string): Fixture | null {
   const q = query.trim().toLowerCase();
-  if (!q) return BONK;
+  if (!q) return BTC;
   return (
     FIXTURES.find(
       (fixture) =>
         fixture.id === q ||
         fixture.symbol.toLowerCase() === q ||
         fixture.name.toLowerCase() === q ||
-        fixture.mint.toLowerCase() === q,
+        fixture.mint?.toLowerCase() === q,
     ) ?? null
   );
 }
@@ -425,14 +523,15 @@ export function mockSearch(query: string): SearchHit[] {
       fixture.symbol.toLowerCase().includes(q) ||
       fixture.name.toLowerCase().includes(q) ||
       fixture.id.includes(q) ||
-      fixture.mint.toLowerCase().includes(q)
+      fixture.mint?.toLowerCase().includes(q)
     );
   });
   return list.map((fixture) => ({
     id: fixture.id,
     name: fixture.name,
     symbol: fixture.symbol,
-    marketCapRank: fixture.symbol === "SOL" ? 5 : fixture.symbol === "BONK" ? 58 : fixture.symbol === "WIF" ? 72 : 90,
+    marketCapRank:
+      fixture.symbol === "BTC" ? 1 : fixture.symbol === "SOL" ? 5 : fixture.symbol === "BONK" ? 58 : fixture.symbol === "WIF" ? 72 : 90,
     thumb: null,
     mint: fixture.mint,
   }));
@@ -450,7 +549,7 @@ export function buildMockStory(input: StoryQuery, reason: "flag" | "no-key"): St
   const fixture = findFixture(input.id || input.q);
   if (!fixture) {
     throw new Error(
-      `No sample coin matched “${input.q}”. Try BONK, WIF, POPCAT, SOL, or one of their mints. Turn off MOCK_DATA for the live CoinGecko search.`,
+      `No sample coin matched “${input.q}”. Try BTC, BONK, WIF, POPCAT, SOL, or one of their mints. Turn off MOCK_DATA for the live CoinGecko search.`,
     );
   }
   const preset = input.range;
@@ -536,17 +635,24 @@ export function buildMockStory(input: StoryQuery, reason: "flag" | "no-key"): St
   const priceForSellers = last.close;
   const notionals = fixture.sellers.map((seller) => seller.sold * priceForSellers);
   const totalNotional = notionals.reduce((sum, value) => sum + value, 0);
-  const sellers = {
-    status: "ready" as const,
-    reason: "Sample wallets for the demo. They are synthetic and are not real holders.",
-    rows: fixture.sellers.map((seller, index) => ({
-      wallet: syntheticWallet(seller.seed),
-      sold: seller.sold,
-      soldUsd: notionals[index],
-      pctOfVolume: totalNotional ? (notionals[index] / totalNotional) * 100 : 0,
-      txCount: seller.txCount,
-    })),
-  };
+  const sellers =
+    fixture.chain === "solana" && fixture.sellers.length
+      ? {
+          status: "ready" as const,
+          reason: "Sample wallets for the demo. They are synthetic and are not real holders.",
+          rows: fixture.sellers.map((seller, index) => ({
+            wallet: syntheticWallet(seller.seed),
+            sold: seller.sold,
+            soldUsd: notionals[index],
+            pctOfVolume: totalNotional ? (notionals[index] / totalNotional) * 100 : 0,
+            txCount: seller.txCount,
+          })),
+        }
+      : {
+          status: "unavailable" as const,
+          reason: NO_SOLANA_SELLERS,
+          rows: [],
+        };
 
   const nearPad = 36 * 60 * 60 * 1000;
   const newsItems = fixture.news
@@ -576,7 +682,7 @@ export function buildMockStory(input: StoryQuery, reason: "flag" | "no-key"): St
       name: fixture.name,
       image: null,
       mint: fixture.mint,
-      chain: "solana",
+      chain: fixture.chain,
       categories: fixture.categories.map((category) => ({ id: category.id, name: category.name })),
     },
     window: {

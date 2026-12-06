@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { Actions } from "@/components/Actions";
 import { OverlayChart } from "@/components/OverlayChart";
-import { PriceChart } from "@/components/PriceChart";
+import { ProChart } from "@/components/ProChart";
+import type { ChartMarkup, OverlayToggles } from "@/lib/markup";
 import { ClueFeed } from "@/components/play/ClueFeed";
 import { CountUp } from "@/components/play/CountUp";
 import { GuessTrigger } from "@/components/play/GuessTrigger";
@@ -39,143 +40,187 @@ export function DeskBoard(props: {
   onVideo: (aspect: Aspect) => void;
   onZip: () => void;
   onExported: () => void;
+  toggles: OverlayToggles;
+  onToggles: (next: OverlayToggles) => void;
+  onMarkup: (markup: ChartMarkup) => void;
+  markup: ChartMarkup | null;
 }) {
   const {
     story, score, down, selectedId, selected, focusNonce, categories, heatCells,
     unlocked, playing, seen, badges, previewKey, zipping, openTurn, setPlaying, onVideo, onZip, onExported,
+    toggles, onToggles, onMarkup, markup,
   } = props;
   const aspect = usePreviewAspect();
   const other = aspect === "16:9" ? "9:16" : "16:9";
 
+  const categoriesLine = story.movedWith.categories.slice(0, 3);
+
   return (
-    <main className="mt-3 flex min-h-0 flex-1 flex-col">
+    <main className="mt-3 pb-28">
       <StoryProgress seen={seen} badges={badges} />
-      <div className="mt-3 min-h-0 flex-1">
+      <div className="mt-3">
         <CardDeck
           focusId="export"
           focusToken={previewKey}
-          pages={[
+          cards={[
             {
-              id: "tape",
-              label: "The tape",
-              cards: [
-                {
-                  id: "headline",
-                  title: "The score",
-                  preview: (
-                    <div>
-                      <p className={`font-serif text-4xl ${down ? "text-down" : "text-up"}`}>{formatPct(story.headline.changePct)}</p>
-                      <p className="mt-1 text-sm text-muted">{story.token.symbol} · {score.tier} · rank {score.rank}</p>
-                    </div>
-                  ),
-                  detail: <Headline story={story} score={score} down={down} onExported={onExported} />,
-                },
-                {
-                  id: "chart",
-                  title: "The path",
-                  preview: (
-                    <div>
-                      <Sparkline candles={story.candles} down={down} />
-                      <p className="text-sm text-muted">{story.moments.length} marked turns. Hover to play the tape.</p>
-                    </div>
-                  ),
-                  detail: (
-                    <ChartDetail
-                      story={story}
-                      selectedId={selectedId}
-                      selected={selected}
-                      focusNonce={focusNonce}
-                      unlocked={unlocked}
-                      playing={playing}
-                      openTurn={openTurn}
-                      setPlaying={setPlaying}
-                      onVideo={onVideo}
-                      onExported={onExported}
-                      aspect={aspect}
-                      other={other}
-                    />
-                  ),
-                },
-                {
-                  id: "sellers",
-                  title: "Whale board",
-                  preview: (
-                    <ul className="space-y-1 text-sm">
-                      {story.sellers.rows.slice(0, 3).map((row, index) => (
-                        <li key={row.wallet} className="flex justify-between gap-2">
-                          <span>#{index + 1}</span>
-                          <span className="text-down">{formatCompact(row.soldUsd)}</span>
-                        </li>
-                      ))}
-                      {!story.sellers.rows.length ? <li className="text-muted">{story.sellers.reason}</li> : null}
-                    </ul>
-                  ),
-                  detail: <Sellers story={story} onExported={onExported} />,
-                },
-                {
-                  id: "news",
-                  title: "Clues",
-                  preview: (
-                    <ul className="space-y-1 text-sm text-muted">
-                      {story.news.items.slice(0, 2).map((item) => <li key={item.title} className="line-clamp-2">{item.title}</li>)}
-                      {!story.news.items.length ? <li>{story.news.reason}</li> : null}
-                    </ul>
-                  ),
-                  detail: <Clues story={story} selected={selected} onExported={onExported} />,
-                },
-              ],
+              id: "chart",
+              title: "The path",
+              span: "full",
+              preview: (
+                <ProChart
+                  candles={story.candles}
+                  moments={story.moments}
+                  symbol={story.token.symbol}
+                  selectedId={selectedId}
+                  focusNonce={focusNonce}
+                  onSelect={openTurn}
+                  toggles={toggles}
+                  onToggles={onToggles}
+                  onMarkup={onMarkup}
+                  news={newsContext(story)}
+                  heightClass="h-[300px] w-full xl:h-[340px]"
+                />
+              ),
+              detail: (
+                <ChartDetail
+                  story={story}
+                  selectedId={selectedId}
+                  selected={selected}
+                  focusNonce={focusNonce}
+                  unlocked={unlocked}
+                  playing={playing}
+                  openTurn={openTurn}
+                  setPlaying={setPlaying}
+                  onVideo={onVideo}
+                  onExported={onExported}
+                  aspect={aspect}
+                  other={other}
+                  toggles={toggles}
+                  onToggles={onToggles}
+                  onMarkup={onMarkup}
+                />
+              ),
             },
             {
-              id: "context",
-              label: "The context",
-              cards: [
-                {
-                  id: "moved",
-                  title: "What moved with it",
-                  preview: (
-                    <p className="line-clamp-4 text-sm text-muted">
-                      {story.token.symbol} {formatPct(story.headline.changePct)} · {story.movedWith.benchmark.symbol} {formatPct(story.movedWith.benchmark.changePct)}
-                    </p>
-                  ),
-                  detail: <Moved story={story} categories={categories} heatCells={heatCells} onExported={onExported} />,
-                },
-                {
-                  id: "post",
-                  title: "Auto post",
-                  preview: <p className="line-clamp-4 text-sm text-muted">{story.post.thread[0]}</p>,
-                  detail: <Post story={story} onExported={onExported} />,
-                },
-                {
-                  id: "export",
-                  title: "Export all",
-                  preview: <p className="text-sm text-muted">Preview plays here in {aspect}. Cards and both video shapes download below.</p>,
-                  detail: (
-                    <div>
-                      <StoryPreview story={story} playToken={previewKey} />
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <button type="button" className="cta" onClick={() => onVideo(aspect)}>Save {aspect}</button>
-                        <button type="button" className="btn" onClick={() => onVideo(other)}>Save {other}</button>
-                      </div>
-                      <p className="mt-3 text-sm text-muted">One zip of every card, both videos, and the post. Data by CoinGecko is on every file.</p>
-                      <button type="button" onClick={onZip} className="cta mt-3" disabled={Boolean(zipping)}>
-                        {zipping ?? "Download the desk"}
-                      </button>
-                    </div>
-                  ),
-                },
-                {
-                  id: "credit",
-                  title: "Data by CoinGecko",
-                  preview: <p className="text-sm text-muted">Prices, categories, and news credits stay on the page and on every export.</p>,
-                  detail: <p className="text-muted">Data by CoinGecko. Solana seller rows, when live, come from Helius. Headlines are context from around the same time.</p>,
-                },
-              ],
+              id: "headline",
+              title: "The score",
+              preview: (
+                <div>
+                  <p className={`font-serif text-3xl leading-none ${down ? "text-down" : "text-up"}`}>{formatPct(story.headline.changePct)}</p>
+                  <p className="mt-1 text-muted">{story.token.symbol} · {score.tier} · rank {score.rank}</p>
+                  <Sparkline candles={story.candles} down={down} />
+                  <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1">
+                    <Mini label="Close" value={formatPrice(story.headline.price)} />
+                    <Mini label="Vol vs prior" value={formatMultiple(story.headline.volumeRatio)} />
+                    <Mini label="Mcap" value={formatCompact(story.headline.marketCap)} />
+                    <Mini label="From ATH" value={formatPct(story.headline.athDistancePct)} />
+                  </dl>
+                </div>
+              ),
+              detail: <Headline story={story} score={score} down={down} onExported={onExported} />,
+            },
+            {
+              id: "sellers",
+              title: "Whale board",
+              preview: (
+                <ul className="space-y-1">
+                  {story.sellers.rows.slice(0, 3).map((row, index) => (
+                    <li key={row.wallet} className="flex items-baseline justify-between gap-2">
+                      <span className="text-muted">#{index + 1}</span>
+                      <span className="text-down">{formatCompact(row.soldUsd)} · {row.pctOfVolume.toFixed(0)}%</span>
+                    </li>
+                  ))}
+                  {!story.sellers.rows.length ? <li className="text-muted">{story.sellers.reason}</li> : null}
+                </ul>
+              ),
+              detail: <Sellers story={story} onExported={onExported} />,
+            },
+            {
+              id: "news",
+              title: "Clues",
+              preview: (
+                <ul className="space-y-1 text-muted">
+                  {story.news.items.slice(0, 3).map((item) => <li key={item.title} className="line-clamp-2">{item.title}</li>)}
+                  {!story.news.items.length ? <li>{story.news.reason}</li> : null}
+                </ul>
+              ),
+              detail: <Clues story={story} selected={selected} onExported={onExported} />,
+            },
+            {
+              id: "moved",
+              title: "What moved with it",
+              preview: (
+                <ul className="space-y-1">
+                  <li className="flex justify-between gap-2"><span>{story.token.symbol}</span><span className={down ? "text-down" : "text-up"}>{formatPct(story.headline.changePct)}</span></li>
+                  <li className="flex justify-between gap-2"><span>{story.movedWith.benchmark.symbol}</span><span>{formatPct(story.movedWith.benchmark.changePct)}</span></li>
+                  {categoriesLine.map((category) => (
+                    <li key={category.id} className="flex justify-between gap-2">
+                      <span className="truncate text-muted">{category.name}</span>
+                      <span>{formatPct(category.changePct)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ),
+              detail: <Moved story={story} categories={categories} heatCells={heatCells} onExported={onExported} />,
+            },
+            {
+              id: "post",
+              title: "Auto post",
+              preview: (
+                <ol className="space-y-1 text-muted">
+                  {story.post.thread.slice(0, 2).map((line, index) => <li key={index} className="line-clamp-3">{index + 1}. {line}</li>)}
+                </ol>
+              ),
+              detail: <Post story={story} onExported={onExported} />,
+            },
+            {
+              id: "export",
+              title: "Export all",
+              preview: <p className="text-muted">Preview plays in {aspect}. Downloads keep the overlays that are switched on. Data by CoinGecko.</p>,
+              detail: (
+                <div>
+                  <StoryPreview story={story} playToken={previewKey} toggles={toggles} markup={markup} />
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" className="cta" onClick={() => onVideo(aspect)}>Save {aspect}</button>
+                    <button type="button" className="btn" onClick={() => onVideo(other)}>Save {other}</button>
+                  </div>
+                  <p className="mt-3 text-sm text-muted">One zip of every card, both videos, and the post. Data by CoinGecko is on every file.</p>
+                  <button type="button" onClick={onZip} className="cta mt-3" disabled={Boolean(zipping)}>
+                    {zipping ?? "Download the desk"}
+                  </button>
+                </div>
+              ),
+            },
+            {
+              id: "credit",
+              title: "Data by CoinGecko",
+              preview: <p className="text-muted">Prices, categories, and the CoinGecko credit stay on the page and on every export.</p>,
+              detail: <p className="text-muted">Data by CoinGecko. Solana seller rows, when live, come from Helius. Headlines are context from around the same time. Liquidation marks are estimated unless a perp print lands on this window.</p>,
             },
           ]}
         />
       </div>
     </main>
   );
+}
+
+function Mini({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="font-mono text-[10px] tracking-widest text-faint uppercase">{label}</dt>
+      <dd className="font-serif text-base leading-tight">{value}</dd>
+    </div>
+  );
+}
+
+function newsContext(story: Story) {
+  return {
+    items: story.news.items,
+    name: story.token.name,
+    categories: story.movedWith.categories.map((category) => category.name),
+    windowMs: story.window.to - story.window.from,
+  };
 }
 
 function Sparkline({ candles, down }: { candles: Story["candles"]; down: boolean }) {
@@ -230,8 +275,11 @@ function ChartDetail(props: {
   onExported: () => void;
   aspect: Aspect;
   other: Aspect;
+  toggles: OverlayToggles;
+  onToggles: (next: OverlayToggles) => void;
+  onMarkup: (markup: ChartMarkup) => void;
 }) {
-  const { story, selectedId, selected, focusNonce, unlocked, playing, openTurn, setPlaying, onVideo, onExported, aspect, other } = props;
+  const { story, selectedId, selected, focusNonce, unlocked, playing, openTurn, setPlaying, onVideo, onExported, aspect, other, toggles, onToggles, onMarkup } = props;
   return (
     <div>
       <div className="mb-2 flex flex-wrap gap-2">
@@ -239,7 +287,19 @@ function ChartDetail(props: {
         <button type="button" className="btn" onClick={() => onVideo(other)}>Save {other}</button>
       </div>
       <GuessTrigger moments={story.moments} />
-      <PriceChart candles={story.candles} moments={story.moments} selectedId={selectedId} focusNonce={focusNonce} onSelect={openTurn} heightClass="h-[240px] w-full sm:h-[300px]" />
+      <ProChart
+        candles={story.candles}
+        moments={story.moments}
+        symbol={story.token.symbol}
+        selectedId={selectedId}
+        focusNonce={focusNonce}
+        onSelect={openTurn}
+        toggles={toggles}
+        onToggles={onToggles}
+        onMarkup={onMarkup}
+        news={newsContext(story)}
+        heightClass="h-[420px] w-full"
+      />
       <Timeline
         moments={story.moments}
         selectedId={selectedId}

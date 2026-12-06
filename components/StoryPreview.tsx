@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { frameAt, momentFractions, totalMs } from "@/lib/export/plan";
+import { loadBrandLogo } from "@/lib/export/canvas";
 import { drawFrame, videoSize, type Aspect } from "@/lib/export/video";
+import { matchNewsToDumps } from "@/lib/newsPins";
+import { buildMarkup, type ChartMarkup, type OverlayToggles } from "@/lib/markup";
 import type { Story } from "@/lib/types";
 
 export function usePreviewAspect(): Aspect {
@@ -24,7 +27,7 @@ export function usePreviewAspect(): Aspect {
   return aspect;
 }
 
-export function StoryPreview({ story, playToken }: { story: Story; playToken: number }) {
+export function StoryPreview({ story, playToken, toggles, markup }: { story: Story; playToken: number; toggles: OverlayToggles; markup?: ChartMarkup | null }) {
   const aspect = usePreviewAspect();
   const reduce = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -44,32 +47,51 @@ export function StoryPreview({ story, playToken }: { story: Story; playToken: nu
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    let cancelled = false;
+    let frame = 0;
     const size = videoSize(aspect);
     canvas.width = size.w;
     canvas.height = size.h;
+    const newsTimes = toggles.news
+      ? matchNewsToDumps({
+          candles: story.candles,
+          moments: story.moments,
+          news: story.news.items,
+          symbol: story.token.symbol,
+          name: story.token.name,
+          categories: story.movedWith.categories.map((category) => category.name),
+          windowMs: story.window.to - story.window.from,
+        }).map((pin) => pin.time)
+      : [];
     const fractions = momentFractions(
       story.candles.map((candle) => candle.time),
-      story.moments.map((moment) => moment.time),
+      [...story.moments.map((moment) => moment.time), ...newsTimes],
     );
     const total = totalMs(fractions.length);
-    if (!playing) {
-      drawFrame(canvas, story, frameAt(reduce ? total - 50 : 0, fractions));
-      return;
-    }
-    const started = performance.now();
-    let frame = 0;
-    const step = (now: number) => {
-      const state = frameAt(now - started, fractions);
-      drawFrame(canvas, story, state);
-      if (state.done) {
-        setPlaying(false);
+    const view = { toggles, markup: markup ?? buildMarkup(story.candles) };
+    void loadBrandLogo().then(() => {
+      if (cancelled) return;
+      if (!playing) {
+        drawFrame(canvas, story, frameAt(reduce ? total - 50 : 0, fractions), view);
         return;
       }
+      const started = performance.now();
+      const step = (now: number) => {
+        const state = frameAt(now - started, fractions);
+        drawFrame(canvas, story, state, view);
+        if (state.done) {
+          setPlaying(false);
+          return;
+        }
+        frame = requestAnimationFrame(step);
+      };
       frame = requestAnimationFrame(step);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
     };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, aspect, story, reduce]);
+  }, [playing, aspect, story, reduce, toggles, markup]);
 
   return (
     <div>

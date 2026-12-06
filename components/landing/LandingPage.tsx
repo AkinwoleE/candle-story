@@ -28,9 +28,9 @@ const FEATURES = [
   },
   {
     title: "See what moved with it",
-    copy: "Compare the token with its CoinGecko baskets and with SOL. Same direction, or a solo print.",
-    image: "/mascot/spark-turnaround.jpg",
-    alt: "Spark turning around",
+    copy: "Compare the token with its CoinGecko baskets and a benchmark. Same direction, or a solo print.",
+    image: "/mascot/spark-point.png",
+    alt: "Spark pointing at the comparison",
   },
   {
     title: "Export the story",
@@ -42,10 +42,10 @@ const FEATURES = [
 
 export function LandingPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-20 pt-4 sm:px-6">
-      <header className="pill-nav sticky top-3 z-30 flex items-center justify-between gap-3 px-3 py-2">
-        <Link href="/" className="flex items-center gap-2 font-serif text-lg">
-          <img src="/mascot/spark-portrait.png" alt="" className="h-10 w-10 object-contain" />
+    <div className="mx-auto max-w-6xl px-3 pb-20 pt-4 sm:px-6">
+      <header className="pill-nav sticky top-3 z-30 flex items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
+        <Link href="/" className="flex shrink-0 items-center gap-1.5 font-serif text-base whitespace-nowrap sm:gap-2 sm:text-lg">
+          <img src="/logo/logo-icon.svg" alt="" className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
           Candle Story
         </Link>
         <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
@@ -53,10 +53,11 @@ export function LandingPage() {
           <a href="#spark">Spark</a>
           <a href="#export">Export</a>
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <ThemeToggle />
-          <Link href="/app" className="cta text-sm sm:text-base">
-            Analytics Dashboard
+          <Link href="/app" aria-label="Analytics Dashboard" className="cta px-3! py-2! text-sm leading-none whitespace-nowrap sm:px-[1.15rem]! sm:py-[0.7rem]! sm:text-base">
+            <span className="sm:hidden">Dashboards</span>
+            <span className="hidden sm:inline">Analytics Dashboard</span>
           </Link>
         </div>
       </header>
@@ -73,7 +74,7 @@ export function LandingPage() {
           </Link>
         </div>
         <div className="soft-card flex items-end justify-center bg-paper-2 p-6">
-          <img src="/mascot/spark-wave.png" alt="Spark the purple gecko waving hello" className="h-80 w-auto object-contain sm:h-[28rem]" />
+          <img src="/mascot/spark-wave.png" alt="Spark the purple gecko waving hello" className="spark-outline h-80 w-auto object-contain sm:h-[28rem]" />
         </div>
       </section>
 
@@ -84,13 +85,13 @@ export function LandingPage() {
               <h2 className="font-serif text-3xl">{feature.title}</h2>
               <p className="mt-2 text-muted">{feature.copy}</p>
             </div>
-            <img src={feature.image} alt={feature.alt} className="mx-auto h-36 w-auto object-contain" />
+            <img src={feature.image} alt={feature.alt} className="spark-outline mx-auto h-36 w-auto object-contain" />
           </article>
         ))}
       </section>
 
       <section id="spark" className="soft-card mt-16 grid items-center gap-6 p-6 md:grid-cols-[220px_1fr]">
-        <img src="/mascot/spark-portrait.png" alt="Portrait of Spark" className="mx-auto h-56 w-auto object-contain" />
+        <img src="/mascot/spark-portrait.png" alt="Portrait of Spark" className="spark-outline mx-auto h-56 w-auto object-contain" />
         <div>
           <p className="font-mono text-xs tracking-[0.2em] text-lavender uppercase">Spark card</p>
           <h2 className="mt-2 font-serif text-4xl">Spark</h2>
@@ -100,7 +101,7 @@ export function LandingPage() {
 
       <section className="soft-card mt-16 bg-paper-2 px-6 py-12 text-center">
         <h2 className="font-serif text-4xl sm:text-6xl">Open the dashboard.</h2>
-        <p className="mx-auto mt-3 max-w-lg text-muted">The sample desk runs with no keys. Live CoinGecko, Helius, and CryptoPanic wake up when you add them.</p>
+        <p className="mx-auto mt-3 max-w-lg text-muted">Search any token and get the story of its move in seconds. Powered by CoinGecko data.</p>
         <Link href="/app" className="cta mt-6 inline-block">
           Analytics Dashboard
         </Link>

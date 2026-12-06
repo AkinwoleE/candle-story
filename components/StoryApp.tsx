@@ -22,7 +22,8 @@ import { Timeline } from "@/components/play/Timeline";
 import { WhaleBoard } from "@/components/play/WhaleBoard";
 import { downloadBlob, slugFile } from "@/lib/export/download";
 import { renderCard, type CardKind } from "@/lib/export/cards";
-import { recordStory, videoSize, type Aspect } from "@/lib/export/video";
+import { recordStory, videoSize, type Aspect, type FrameView } from "@/lib/export/video";
+import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "@/lib/markup";
 import { formatCompact, formatMultiple, formatPct, formatPrice, shortWallet } from "@/lib/format";
 import { scoreMove } from "@/lib/score";
 import type { RangePreset, SearchHit, Story } from "@/lib/types";
@@ -31,8 +32,8 @@ const RANGES: RangePreset[] = ["24h", "7d", "30d", "custom"];
 const CARD_KINDS: CardKind[] = ["headline", "chart", "sellers", "news", "moved", "post"];
 
 export function StoryApp() {
-  const [query, setQuery] = useState("BONK");
-  const [pickedId, setPickedId] = useState<string | null>("bonk");
+  const [query, setQuery] = useState("BTC");
+  const [pickedId, setPickedId] = useState<string | null>("bitcoin");
   const [range, setRange] = useState<RangePreset>("7d");
   const [from, setFrom] = useState("2024-12-03");
   const [to, setTo] = useState("2024-12-10");
@@ -47,6 +48,27 @@ export function StoryApp() {
   const [zipping, setZipping] = useState<string | null>(null);
   const [burst, setBurst] = useState(0);
   const [previewKey, setPreviewKey] = useState(0);
+  const [toggles, setToggles] = useState<OverlayToggles>(PRO_VIEW);
+  const [markup, setMarkup] = useState<ChartMarkup | null>(null);
+  const [togglesReady, setTogglesReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("candle-overlays");
+      if (raw) setToggles({ ...PRO_VIEW, ...JSON.parse(raw) });
+    } catch {
+      /* keep the pro view */
+    }
+    setTogglesReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (togglesReady) localStorage.setItem("candle-overlays", JSON.stringify(toggles));
+  }, [toggles, togglesReady]);
+
+  function frameView(current: Story): FrameView {
+    return { toggles, markup: markup ?? buildMarkup(current.candles) };
+  }
 
   function celebrate() {
     setBurst((count) => count + 1);
@@ -82,8 +104,8 @@ export function StoryApp() {
   }
 
   useEffect(() => {
-    void loadStory({ q: "BONK", id: "bonk", range: "7d" });
-    // The first tape is the sample BONK week. Later loads are explicit.
+    void loadStory({ q: "BTC", id: "bitcoin", range: "7d" });
+    // The first tape is the sample Bitcoin week. Later loads are explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -129,7 +151,7 @@ export function StoryApp() {
     canvas.width = size.w;
     canvas.height = size.h;
     try {
-      const result = await recordStory(canvas, story, (progress) => setVideo({ aspect, progress }));
+      const result = await recordStory(canvas, story, (progress) => setVideo({ aspect, progress }), frameView(story));
       downloadBlob(result.blob, `${slugFile(story.token.symbol, story.window.preset)}-${aspect === "16:9" ? "16x9" : "9x16"}.${result.ext}`);
       celebrate();
       setVideo(null);
@@ -146,7 +168,7 @@ export function StoryApp() {
       const folder = zip.folder(slugFile(story.token.symbol, story.window.preset)) ?? zip;
       for (const kind of CARD_KINDS) {
         for (const size of ["square", "landscape"] as const) {
-          const blob = await renderCard(story, kind, size);
+          const blob = await renderCard(story, kind, size, frameView(story));
           const suffix = size === "square" ? "1080" : "1200x675";
           folder.file(`${kind}-${suffix}.png`, blob);
         }
@@ -161,7 +183,7 @@ export function StoryApp() {
         const size = videoSize(aspect);
         canvas.width = size.w;
         canvas.height = size.h;
-        const result = await recordStory(canvas, story, (progress) => setVideo({ aspect, progress }));
+        const result = await recordStory(canvas, story, (progress) => setVideo({ aspect, progress }), frameView(story));
         videos.push({ name: `chart-${aspect === "16:9" ? "16x9" : "9x16"}.${result.ext}`, blob: result.blob });
       }
       for (const file of videos) folder.file(file.name, file.blob);
@@ -183,16 +205,16 @@ export function StoryApp() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="mx-auto flex h-screen max-w-6xl flex-col overflow-hidden px-4 py-3 sm:px-6">
+    <div className="mx-auto min-h-screen max-w-[1500px] px-3 py-3 sm:px-6">
       <Confetti burst={burst} />
-      <header className="pill-nav flex shrink-0 items-center justify-between gap-3 px-3 py-2">
-        <Link href="/" className="flex items-center gap-2 font-serif text-lg">
-          <img src="/mascot/spark-portrait.png" alt="" className="h-9 w-9 object-contain" />
-          Home
+      <header className="pill-nav flex shrink-0 items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
+        <Link href="/" className="flex shrink-0 items-center gap-1.5 font-serif text-base whitespace-nowrap sm:gap-2 sm:text-lg">
+          <img src="/logo/logo-icon.svg" alt="" className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
+          Candle Story
         </Link>
         <p className="hidden font-mono text-[11px] tracking-[0.18em] text-faint uppercase sm:block">Data by CoinGecko</p>
-        <div className="flex items-center gap-2">
-          <button type="button" className="btn" aria-label="Ask Spark for help" onClick={() => window.dispatchEvent(new Event("spark-help"))}>
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <button type="button" className="btn h-9 w-9 shrink-0 px-0! sm:h-auto sm:w-auto sm:px-[0.85rem]!" aria-label="Ask Spark for help" onClick={() => window.dispatchEvent(new Event("spark-help"))}>
             ?
           </button>
           <ThemeToggle />
@@ -217,7 +239,7 @@ export function StoryApp() {
               id="token"
               value={query}
               autoComplete="off"
-              placeholder="Name, symbol, or Solana mint"
+              placeholder="Bitcoin, ETH, or a Solana mint"
               className="mt-1 w-full rounded-2xl border border-line bg-paper px-4 py-3 text-ink outline-none placeholder:text-faint focus:border-gold"
               onFocus={() => setOpenHits(true)}
               onChange={(event) => {
@@ -288,7 +310,7 @@ export function StoryApp() {
       ) : null}
       {error ? <p className="mt-4 rounded-2xl border border-down/40 bg-down/10 px-4 py-3 text-sm text-down">{error}</p> : null}
 
-      {story ? <Desk story={story} selectedId={selectedId} selected={selected} focusNonce={focusNonce} categories={categories} burst={burst} previewKey={previewKey} onSelect={(id) => { setSelectedId(id); setFocusNonce((n) => n + 1); }} onVideo={saveVideo} onZip={exportAll} onExported={celebrate} zipping={zipping} /> : null}
+      {story ? <Desk story={story} selectedId={selectedId} selected={selected} focusNonce={focusNonce} categories={categories} burst={burst} previewKey={previewKey} onSelect={(id) => { setSelectedId(id); setFocusNonce((n) => n + 1); }} onVideo={saveVideo} onZip={exportAll} onExported={celebrate} zipping={zipping} toggles={toggles} onToggles={setToggles} markup={markup} onMarkup={setMarkup} /> : null}
       <SparkGuide
         loading={loading}
         severity={story ? scoreMove({ changePct: story.headline.changePct, volumeRatio: story.headline.volumeRatio, highToEndPct: story.headline.highToEndPct, athDistancePct: story.headline.athDistancePct }).value : 0}
@@ -333,6 +355,10 @@ function Desk({
   onZip,
   onExported,
   zipping,
+  toggles,
+  onToggles,
+  markup,
+  onMarkup,
 }: {
   story: Story;
   selectedId: string | null;
@@ -346,6 +372,10 @@ function Desk({
   onZip: () => void;
   onExported: () => void;
   zipping: string | null;
+  toggles: OverlayToggles;
+  onToggles: (next: OverlayToggles) => void;
+  markup: ChartMarkup | null;
+  onMarkup: (markup: ChartMarkup) => void;
 }) {
   const down = story.headline.changePct < 0;
   const score = useMemo(
@@ -477,6 +507,10 @@ function Desk({
       onVideo={onVideo}
       onZip={onZip}
       onExported={onExported}
+      toggles={toggles}
+      onToggles={onToggles}
+      markup={markup}
+      onMarkup={onMarkup}
     />
   );
 }

@@ -1,5 +1,8 @@
 import { formatCompact, formatMultiple, formatPct, formatPrice, formatStamp, shortWallet } from "../format";
+import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "../markup";
 import type { Story } from "../types";
+import { paintMarkup, paintNewsCards } from "./overlays";
+import { matchNewsToDumps } from "../newsPins";
 import {
   DOWN,
   FAINT,
@@ -8,6 +11,7 @@ import {
   MUTED,
   UP,
   canvasBlob,
+  loadBrandLogo,
   fillBackground,
   font,
   footer,
@@ -24,8 +28,14 @@ export const CARD_PIXELS: Record<CardSize, { w: number; h: number }> = {
   landscape: { w: 1200, h: 675 },
 };
 
-export async function renderCard(story: Story, kind: CardKind, size: CardSize): Promise<Blob> {
+export async function renderCard(
+  story: Story,
+  kind: CardKind,
+  size: CardSize,
+  view?: { toggles: OverlayToggles; markup: ChartMarkup },
+): Promise<Blob> {
   await document.fonts.ready;
+  await loadBrandLogo();
   const { w, h } = CARD_PIXELS[size];
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -36,8 +46,9 @@ export async function renderCard(story: Story, kind: CardKind, size: CardSize): 
   fillBackground(ctx, w, h);
   const landscape = size === "landscape";
   const margin = landscape ? 56 : 72;
+  const drawn = view ?? { toggles: PRO_VIEW, markup: buildMarkup(story.candles) };
   if (kind === "headline") drawHeadline(ctx, fonts, story, w, h, margin, landscape);
-  else if (kind === "chart") drawChartCard(ctx, fonts, story, w, h, margin, landscape);
+  else if (kind === "chart") drawChartCard(ctx, fonts, story, w, h, margin, landscape, drawn);
   else if (kind === "sellers") drawSellers(ctx, fonts, story, w, h, margin, landscape);
   else if (kind === "news") drawNews(ctx, fonts, story, w, h, margin, landscape);
   else if (kind === "moved") drawMoved(ctx, fonts, story, w, h, margin, landscape);
@@ -114,6 +125,7 @@ function drawChartCard(
   h: number,
   margin: number,
   landscape: boolean,
+  view: { toggles: OverlayToggles; markup: ChartMarkup },
 ) {
   kicker(ctx, fonts, "The path", margin, margin);
   ctx.fillStyle = INK;
@@ -134,6 +146,7 @@ function drawChartCard(
   const pad = (max - min) * 0.1 || 1;
   const xAt = (i: number) => rect.x + (i / (candles.length - 1)) * rect.w;
   const yAt = (price: number) => rect.y + ((max + pad - price) / (max - min + pad * 2)) * rect.h;
+  paintMarkup(ctx, candles, rect, view.toggles, view.markup);
   ctx.beginPath();
   candles.forEach((candle, index) => {
     const x = xAt(index);
@@ -141,10 +154,22 @@ function drawChartCard(
     if (index === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
+  if (view.toggles.news) {
+    const pins = matchNewsToDumps({
+      candles: story.candles,
+      moments: story.moments,
+      news: story.news.items,
+      symbol: story.token.symbol,
+      name: story.token.name,
+      categories: story.movedWith.categories.map((category) => category.name),
+      windowMs: story.window.to - story.window.from,
+    });
+    paintNewsCards(ctx, candles, rect, pins, 1);
+  }
   ctx.strokeStyle = story.headline.changePct < 0 ? DOWN : UP;
   ctx.lineWidth = 4;
   ctx.stroke();
-  story.moments.forEach((moment) => {
+  if (view.toggles.moves) story.moments.forEach((moment) => {
     const start = candles[0].time;
     const span = candles[candles.length - 1].time - start || 1;
     const pos = (moment.time - start) / span;
