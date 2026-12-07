@@ -1,3 +1,4 @@
+// Internal: screenshot Spark, the desk, and the export preview for docs. Not part of the app.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 

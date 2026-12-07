@@ -11,8 +11,8 @@ import {
   type ChartMarkup,
   type LiquidationMap,
   type OverlayToggles,
-} from "@/lib/markup";
-import { matchNewsToDumps } from "@/lib/newsPins";
+} from "@/lib/analysis/markup";
+import { matchNewsToDumps } from "@/lib/analysis/newsPins";
 import type { Candle, Moment, NewsItem } from "@/lib/types";
 
 const TOGGLES: { key: keyof OverlayToggles; label: string }[] = [

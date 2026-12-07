@@ -1,5 +1,5 @@
-import type { Candle } from "./types";
-import type { CgMarketChart } from "./coingecko";
+import type { CgMarketChart } from "../data/coingecko";
+import type { Candle } from "../types";
 
 function nearest(points: [number, number][], timeMs: number): number {
   if (!points.length) return 0;

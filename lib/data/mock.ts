@@ -1,9 +1,9 @@
-import { formatRangeLabel } from "./format";
-import { detectMoments } from "./moments";
-import { headlineBlurb, chartBlurb, describeMove, sellersBlurb, newsBlurb, movedBlurb, NO_SOLANA_SELLERS } from "./narrative";
-import { templatePost } from "./post";
-import { FIXTURE_END, presetLabel, resolveWindow } from "./range";
-import type { Candle, CategoryMove, OverlayPoint, RangePreset, SearchHit, Story, StoryQuery } from "./types";
+import { detectMoments } from "../analysis/moments";
+import { chartBlurb, describeMove, headlineBlurb, movedBlurb, newsBlurb, NO_SOLANA_SELLERS, sellersBlurb } from "../content/narrative";
+import { templatePost } from "../content/post";
+import { formatRangeLabel } from "../format";
+import { FIXTURE_END, presetLabel, resolveWindow } from "../range";
+import type { Candle, CategoryMove, OverlayPoint, RangePreset, SearchHit, Story, StoryQuery } from "../types";
 
 interface Anchor {
   h: number;
@@ -675,7 +675,7 @@ export function buildMockStory(input: StoryQuery, reason: "flag" | "no-key"): St
     notice:
       reason === "flag"
         ? "Sample desk. MOCK_DATA is on, so this is a fixed drawdown ending 10 Dec 2024 UTC, not a live print."
-        : "No COINGECKO_API_KEY on the server, so this is the sample desk. Add keys to use live CoinGecko, Helius, and CryptoPanic.",
+        : "No CoinGecko key on the server, so this is the sample desk. Add a key to use live CoinGecko data.",
     token: {
       id: fixture.id,
       symbol: fixture.symbol,

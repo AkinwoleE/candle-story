@@ -1,6 +1,6 @@
 import { formatPrice } from "../format";
-import { liquidationLabel, pickLiquidationMarks, type ChartMarkup, type OverlayToggles } from "../markup";
-import type { NewsPin } from "../newsPins";
+import { liquidationLabel, pickLiquidationMarks, type ChartMarkup, type OverlayToggles } from "../analysis/markup";
+import type { NewsPin } from "../analysis/newsPins";
 import type { Candle } from "../types";
 
 export function paintMarkup(

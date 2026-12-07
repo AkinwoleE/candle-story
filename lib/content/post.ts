@@ -1,5 +1,5 @@
-import { formatCompact, formatMultiple, formatPct, formatPrice, formatStamp, shortWallet } from "./format";
-import type { Story } from "./types";
+import { formatCompact, formatMultiple, formatPct, formatPrice, formatStamp, shortWallet } from "../format";
+import type { Story } from "../types";
 
 function clip(text: string, max = 270): string {
   const clean = text.replace(/\s+/g, " ").trim();

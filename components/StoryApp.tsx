@@ -5,11 +5,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import JSZip from "jszip";
 import { CardDeck } from "@/components/dashboard/CardDeck";
-import { SparkGuide } from "@/components/SparkGuide";
+import { SparkGuide } from "@/components/spark/SparkGuide";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Actions } from "@/components/Actions";
-import { OverlayChart } from "@/components/OverlayChart";
-import { PriceChart } from "@/components/PriceChart";
+import { OverlayChart } from "@/components/chart/OverlayChart";
+import { PriceChart } from "@/components/chart/PriceChart";
 import { ClueFeed } from "@/components/play/ClueFeed";
 import { Confetti } from "@/components/play/Confetti";
 import { CountUp } from "@/components/play/CountUp";
@@ -23,9 +23,9 @@ import { WhaleBoard } from "@/components/play/WhaleBoard";
 import { downloadBlob, slugFile } from "@/lib/export/download";
 import { renderCard, type CardKind } from "@/lib/export/cards";
 import { recordStory, videoSize, type Aspect, type FrameView } from "@/lib/export/video";
-import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "@/lib/markup";
+import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "@/lib/analysis/markup";
 import { formatCompact, formatMultiple, formatPct, formatPrice, shortWallet } from "@/lib/format";
-import { scoreMove } from "@/lib/score";
+import { scoreMove } from "@/lib/analysis/score";
 import type { RangePreset, SearchHit, Story } from "@/lib/types";
 
 const RANGES: RangePreset[] = ["24h", "7d", "30d", "custom"];
@@ -239,7 +239,7 @@ export function StoryApp() {
               id="token"
               value={query}
               autoComplete="off"
-              placeholder="Bitcoin, ETH, or a Solana mint"
+              placeholder="Bitcoin, ETH, or a mint address"
               className="mt-1 w-full rounded-2xl border border-line bg-paper px-4 py-3 text-ink outline-none placeholder:text-faint focus:border-gold"
               onFocus={() => setOpenHits(true)}
               onChange={(event) => {

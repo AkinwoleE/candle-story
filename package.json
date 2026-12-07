@@ -8,7 +8,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test tests/**/*.test.ts"
+    "test": "tsx --test tests/**/*.test.ts",
+    "lint": "tsc --noEmit --pretty false"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

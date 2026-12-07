@@ -1,3 +1,4 @@
+// Internal: capture the desk screenshots used in the README. Not part of the app.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import { execFileSync } from "node:child_process";

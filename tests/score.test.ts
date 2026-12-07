@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildMockStory } from "../lib/mock.ts";
-import { rankFor, scoreMove, tierFor, walletTier } from "../lib/score.ts";
+import { buildMockStory } from "../lib/data/mock.ts";
+import { rankFor, scoreMove, tierFor, walletTier } from "../lib/analysis/score.ts";
 
 test("BONK sample scores as a violent dump", () => {
   const story = buildMockStory({ q: "BONK", range: "7d" }, "flag");

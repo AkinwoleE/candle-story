@@ -1,7 +1,7 @@
 import { cached } from "./cache";
 import { getCategories, getCategoryMarkets, type CgNewsItem } from "./coingecko";
 import { cgGet } from "./coingecko";
-import type { NewsItem } from "./types";
+import type { NewsItem } from "../types";
 
 const NEAR = 36 * 60 * 60 * 1000;
 const WIDE = 7 * 24 * 60 * 60 * 1000;
@@ -246,7 +246,7 @@ export async function loadNews(
   const items = pickHeadlines([...coinItems, ...panic, ...sectorItems], momentTimes, 8);
   const labels = [
     coinItems.length ? "CoinGecko News" : null,
-    panic.length ? "CryptoPanic" : null,
+    panic.length ? "Headlines" : null,
     sectorItems.length && !coinItems.length ? "sector headlines" : null,
   ].filter(Boolean);
 
@@ -254,8 +254,8 @@ export async function loadNews(
   if (!items.length) {
     warning = coinFailed
       ? "CoinGecko news didn't respond, and no sector headlines came back."
-      : "CoinGecko returned no headlines for this token in the window, in a wider span, or from its Solana and meme baskets.";
-    if (panicFailed) warning = `${warning} CryptoPanic also failed.`;
+      : "CoinGecko returned no headlines for this token in the window, in a wider span, or from related baskets.";
+    if (panicFailed) warning = `${warning} An extra headline source also failed.`;
   }
 
   return {

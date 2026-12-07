@@ -1,6 +1,6 @@
 import { cached } from "./cache";
-import { formatStamp } from "./format";
-import type { Candle, MomentKind, SellerRow } from "./types";
+import { formatStamp } from "../format";
+import type { Candle, MomentKind, SellerRow } from "../types";
 
 const PAD_SEC = 2 * 60 * 60;
 
@@ -111,7 +111,7 @@ export async function loadSellers(
 }> {
   const key = process.env.HELIUS_API_KEY;
   if (!key) {
-    throw new Error("Set HELIUS_API_KEY to load the largest net sellers from Helius swap history.");
+    throw new Error("On-chain seller history is not configured.");
   }
 
   const fromSec = Math.floor(fromMs / 1000);
@@ -179,8 +179,8 @@ export async function loadSellers(
       pctOfVolume: total ? (row.soldUsd / total) * 100 : 0,
     })),
     note: txs.length
-      ? `Sampled ${txs.length} Helius swaps in ${sliceLabel(slices)}. Shares are of that sell flow, valued at the CoinGecko price nearest each swap.`
-      : `Helius returned no swaps in ${sliceLabel(slices)}.`,
+      ? `Sampled ${txs.length} swaps in ${sliceLabel(slices)}. Shares are of that sell flow, valued at the CoinGecko price nearest each swap.`
+      : `No swaps in ${sliceLabel(slices)}.`,
   };
 }
 
@@ -256,7 +256,7 @@ async function heliusRpc<T>(key: string, method: string, params: unknown[]): Pro
   });
   const payload = (await response.json().catch(() => null)) as { result?: T; error?: { message?: string } } | null;
   if (!response.ok || !payload || payload.error) {
-    throw new Error(`Helius ${method} ${response.status}: ${payload?.error?.message ?? response.statusText}`.slice(0, 220));
+    throw new Error(`Seller history ${response.status}: ${payload?.error?.message ?? response.statusText}`.slice(0, 220));
   }
   return payload.result as T;
 }
@@ -273,7 +273,7 @@ async function parseEnhanced(key: string, signatures: string[]): Promise<HeliusT
     const payload = (await response.json().catch(() => null)) as unknown;
     if (!response.ok || !Array.isArray(payload)) {
       const message = typeof payload === "object" && payload && "error" in payload ? String((payload as { error: unknown }).error) : response.statusText;
-      throw new Error(`Helius parse ${response.status}: ${message}`.slice(0, 220));
+      throw new Error(`Seller history ${response.status}: ${message}`.slice(0, 220));
     }
     parsed.push(...(payload as HeliusTx[]));
   }

@@ -4,17 +4,31 @@ interface Entry<T> {
   inflight?: Promise<T>;
 }
 
+const MAX_ENTRIES = 400;
 const store = new Map<string, Entry<unknown>>();
 
-/** In-process TTL cache with in-flight dedupe. Fine for one server instance. */
+function touch(key: string, entry: Entry<unknown>) {
+  store.delete(key);
+  store.set(key, entry);
+  while (store.size > MAX_ENTRIES) {
+    const oldest = store.keys().next().value;
+    if (oldest === undefined) break;
+    store.delete(oldest);
+  }
+}
+
+/** In-process TTL cache with in-flight dedupe and a bounded LRU. Fine for one server instance. */
 export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = store.get(key) as Entry<T> | undefined;
-  if (hit?.data !== undefined && hit.exp > Date.now()) return Promise.resolve(hit.data);
+  if (hit?.data !== undefined && hit.exp > Date.now()) {
+    touch(key, hit);
+    return Promise.resolve(hit.data);
+  }
   if (hit?.inflight) return hit.inflight;
 
   const inflight = fn()
     .then((data) => {
-      store.set(key, { exp: Date.now() + ttlMs, data });
+      touch(key, { exp: Date.now() + ttlMs, data });
       return data;
     })
     .catch((error) => {
@@ -23,7 +37,7 @@ export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Pro
       throw error;
     });
 
-  store.set(key, { exp: 0, inflight });
+  touch(key, { exp: 0, inflight });
   return inflight;
 }
 

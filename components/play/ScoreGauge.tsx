@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import type { MoveScore } from "@/lib/score";
+import type { MoveScore } from "@/lib/analysis/score";
 
 export function ScoreGauge({ score }: { score: MoveScore }) {
   const reduce = useReducedMotion();

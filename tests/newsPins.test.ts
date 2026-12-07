@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildMockStory } from "../lib/mock.ts";
-import { matchNewsToDumps, newsPadMs } from "../lib/newsPins.ts";
+import { buildMockStory } from "../lib/data/mock.ts";
+import { matchNewsToDumps, newsPadMs } from "../lib/analysis/newsPins.ts";
 import type { Candle, Moment, NewsItem } from "../lib/types.ts";
 
 function candle(index: number, open: number, close: number): Candle {

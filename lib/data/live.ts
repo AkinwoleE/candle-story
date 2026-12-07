@@ -1,4 +1,4 @@
-import { candlesFromOhlc, candlesFromPrices, marketCapAt, meanVolume, normalised, seriesChange } from "./candles";
+import { candlesFromOhlc, candlesFromPrices, marketCapAt, meanVolume, normalised, seriesChange } from "../analysis/candles";
 import {
   CoinGeckoError,
   getCategories,
@@ -16,15 +16,17 @@ import {
   type CgMarketChart,
   type CgMarketCoin,
 } from "./coingecko";
-import { formatRangeLabel } from "./format";
+import { rankCategories } from "../analysis/categories";
+import { detectMoments } from "../analysis/moments";
+import { chartBlurb, describeMove, headlineBlurb, movedBlurb, newsBlurb, NO_SOLANA_SELLERS, sellersBlurb } from "../content/narrative";
+import { ensureCredit, templatePost } from "../content/post";
+import { formatRangeLabel } from "../format";
+import { presetLabel, resolveWindow } from "../range";
+import type { CategoryMove, OverlayPoint, PeerCoin, RangePreset, Story, StoryQuery } from "../types";
+import { cached } from "./cache";
 import { loadSellers } from "./helius";
-import { detectMoments } from "./moments";
-import { rankCategories } from "./categories";
-import { chartBlurb, describeMove, headlineBlurb, movedBlurb, newsBlurb, NO_SOLANA_SELLERS, sellersBlurb } from "./narrative";
 import { loadNews } from "./news";
-import { ensureCredit, templatePost } from "./post";
-import { presetLabel, resolveWindow } from "./range";
-import type { CategoryMove, OverlayPoint, PeerCoin, RangePreset, Story, StoryQuery } from "./types";
+import { OPENAI_CACHE_TTL, OPENAI_LIMIT, rateLimit } from "../rateLimit";
 
 const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const DAY = 24 * 60 * 60 * 1000;
@@ -147,10 +149,18 @@ function pearson(a: number[], b: number[]): number | null {
   return num / Math.sqrt(da * db);
 }
 
-async function maybeOpenAI(story: Story): Promise<Story["post"]> {
+async function maybeOpenAI(story: Story, ip: string): Promise<Story["post"]> {
   const fallback = templatePost(story);
   const key = process.env.OPENAI_API_KEY;
   if (!key) return { engine: "template", ...fallback };
+  const cacheKey = [
+    "openai",
+    story.token.id,
+    story.window.preset,
+    story.window.from,
+    story.window.to,
+    story.moments.map((moment) => `${moment.kind}:${moment.time}`).join("|"),
+  ].join(":");
   const facts = {
     token: story.token,
     window: story.window,
@@ -166,6 +176,20 @@ async function maybeOpenAI(story: Story): Promise<Story["post"]> {
     benchmark: story.movedWith.benchmark,
     read: story.movedWith.read,
   };
+  try {
+    return await cached(cacheKey, OPENAI_CACHE_TTL, async () => {
+      const budget = rateLimit(`openai:${ip}`, OPENAI_LIMIT.limit, OPENAI_LIMIT.windowMs);
+      if (!budget.ok) throw new Error("limited");
+      const drafted = await draftWithModel(key, facts);
+      if (!drafted) throw new Error("template");
+      return drafted;
+    });
+  } catch {
+    return { engine: "template", ...fallback };
+  }
+}
+
+async function draftWithModel(key: string, facts: unknown): Promise<Story["post"] | null> {
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -188,24 +212,24 @@ async function maybeOpenAI(story: Story): Promise<Story["post"]> {
       }),
       signal: AbortSignal.timeout(20_000),
     });
-    if (!response.ok) return { engine: "template", ...fallback };
+    if (!response.ok) return null;
     const payload = (await response.json()) as { choices?: { message?: { content?: string } }[] };
     const content = payload.choices?.[0]?.message?.content;
-    if (!content) return { engine: "template", ...fallback };
+    if (!content) return null;
     const parsed = JSON.parse(content) as { caption?: string; thread?: string[] };
     const thread = (parsed.thread ?? []).map((line) => line.trim()).filter(Boolean).slice(0, 8);
-    if (!thread.length || thread.some((line) => line.length > 300)) return { engine: "template", ...fallback };
+    if (!thread.length || thread.some((line) => line.length > 300)) return null;
     const caption = ensureCredit(parsed.caption || thread[0]);
     if (!thread.some((line) => line.toLowerCase().includes("data by coingecko"))) {
       thread.push("Data by CoinGecko.");
     }
     return { engine: "openai", caption, thread };
   } catch {
-    return { engine: "template", ...fallback };
+    return null;
   }
 }
 
-export async function buildLiveStory(input: StoryQuery): Promise<Story> {
+export async function buildLiveStory(input: StoryQuery, ip = "local"): Promise<Story> {
   const coin = await resolveCoin(input);
   const preset = input.range;
   const { from, to } = resolveWindow(preset, input.from, input.to, Date.now());
@@ -256,7 +280,7 @@ export async function buildLiveStory(input: StoryQuery): Promise<Story> {
           }))
           .catch((error: unknown) => ({
             status: "unavailable" as const,
-            reason: error instanceof Error ? error.message : "Helius failed.",
+            reason: error instanceof Error ? error.message : "Seller history failed.",
             rows: [],
           }))
       : Promise.resolve({
@@ -354,7 +378,7 @@ export async function buildLiveStory(input: StoryQuery): Promise<Story> {
     blurbs: { headline: "", chart: "", sellers: "", news: "", moved: "" },
   };
 
-  story.post = await maybeOpenAI(story);
+  story.post = await maybeOpenAI(story, ip);
   story.blurbs = {
     headline: headlineBlurb(story),
     chart: chartBlurb(story),

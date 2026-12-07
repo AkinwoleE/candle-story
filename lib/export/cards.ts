@@ -1,8 +1,8 @@
 import { formatCompact, formatMultiple, formatPct, formatPrice, formatStamp, shortWallet } from "../format";
-import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "../markup";
+import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "../analysis/markup";
 import type { Story } from "../types";
 import { paintMarkup, paintNewsCards } from "./overlays";
-import { matchNewsToDumps } from "../newsPins";
+import { matchNewsToDumps } from "../analysis/newsPins";
 import {
   DOWN,
   FAINT,
@@ -319,7 +319,7 @@ function drawPost(
   margin: number,
   landscape: boolean,
 ) {
-  kicker(ctx, fonts, story.post.engine === "openai" ? "Draft · model" : "Draft · template", margin, margin);
+  kicker(ctx, fonts, story.post.engine === "openai" ? "Draft" : "Draft · template", margin, margin);
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.fillStyle = INK;
