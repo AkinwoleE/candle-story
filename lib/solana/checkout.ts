@@ -1,8 +1,15 @@
-import { Keypair } from "@solana/web3.js";
+import { generateKeyPairSync } from "node:crypto";
 import QRCode from "qrcode";
 import { cgGet, hasCoinGeckoKey } from "../data/coingecko";
+import { encodeBase58 } from "./base58";
 import { APP_MEMO, chainId, cluster, proPriceUsdc, treasury, usdcMint, usdcRaw } from "./config";
 import { rpc } from "./rpc";
+
+function referenceKey(): string {
+  const { publicKey } = generateKeyPairSync("ed25519");
+  const der = publicKey.export({ format: "der", type: "spki" });
+  return encodeBase58(new Uint8Array(der.subarray(der.length - 32)));
+}
 
 const TTL_MS = 45 * 60 * 1000;
 const MAX = 400;
@@ -76,7 +83,7 @@ export async function openCheckout(wallet: string): Promise<{
   const dest = treasury();
   if (!dest) throw new Error("Payments are not configured.");
   trim();
-  const reference = Keypair.generate().publicKey.toBase58();
+  const reference = referenceKey();
   const solLamports = await solLamportsForPro();
   checkouts.set(reference, { wallet, reference, exp: Date.now() + TTL_MS, solLamports });
   trim();

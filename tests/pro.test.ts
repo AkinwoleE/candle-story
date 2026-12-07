@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import test from "node:test";
-import { Keypair, Transaction } from "@solana/web3.js";
+import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { tierLimit } from "../lib/rateLimit.ts";
 import { associatedTokenAddress } from "../lib/solana/ata.ts";
 import { APP_MEMO, PRO_WINDOW_MS } from "../lib/solana/config.ts";
@@ -153,6 +153,34 @@ test("tier limits raise the signed-in cap and give Pro about five times the stor
   assert.equal(tierLimit("openai", "anon").limit, 6);
   assert.equal(tierLimit("openai", "free").limit, 6);
   assert.equal(tierLimit("openai", "pro").limit, 60);
+});
+
+test("the token account matches the standard associated-token derivation", () => {
+  const owner = Keypair.generate().publicKey;
+  const mint = new PublicKey("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+  const tokenProgram = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+  const ataProgram = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+  const [expected] = PublicKey.findProgramAddressSync([owner.toBuffer(), tokenProgram.toBuffer(), mint.toBuffer()], ataProgram);
+  assert.equal(associatedTokenAddress(owner.toBase58(), mint.toBase58()), expected.toBase58());
+});
+
+test("pay routes load without the web3 client and checkout requires a session", async () => {
+  process.env.SOLANA_CLUSTER = "devnet";
+  const offer = await import("../app/api/pay/offer/route.ts");
+  const checkout = await import("../app/api/pay/checkout/route.ts");
+  await import("../app/api/pay/verify/route.ts");
+  await import("../app/api/pay/restore/route.ts");
+  const response = await offer.GET(new Request("http://localhost/api/pay/offer"));
+  assert.equal(response.status, 200);
+  const body = (await response.json()) as { cluster: string; chain: string; priceUsdc: number; mint: string };
+  assert.equal(body.cluster, "devnet");
+  assert.equal(body.chain, "solana:devnet");
+  assert.equal(body.priceUsdc, 5);
+  assert.equal(body.mint, "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+  const denied = await checkout.POST(new Request("http://localhost/api/pay/checkout", { method: "POST" }));
+  assert.equal(denied.status, 401);
+  const error = (await denied.json()) as { error: string };
+  assert.equal(error.error, "Connect a Solana wallet first.");
 });
 
 test("a session cookie survives a round trip and drops Pro after it expires", () => {
