@@ -105,6 +105,20 @@ The headline is computed from the series, not from the spot ticker: close versus
 
 Category lines on the overlay are the average of the normalised paths of the largest coins in that category. SOL (or BTC, when the token is SOL) is the benchmark. The write-up compares the token's move with the baskets over the same window. It does not claim a cause.
 
+## Solana
+
+Sign in with any Solana wallet. The button says **Connect Solana wallet**. The server issues a one-time nonce, the wallet signs a message that names the site, the wallet, the nonce, and the time, and the server checks the ed25519 signature. A signed-in visit is an HttpOnly cookie (HMAC with `SESSION_SECRET`, `SameSite=Lax`, and `Secure` on HTTPS). No private key ever reaches the server.
+
+**Pro** is 30 days, priced in USDC (`PRO_PRICE_USDC`, default 5). A checkout builds a Solana Pay transfer to `PRO_TREASURY_WALLET` with a unique reference and the memo `Candle Story Pro`. The desk shows a QR code and a **Pay with wallet** button. When a CoinGecko price is available, the same checkout can be paid in SOL. The server reads the transaction back from the cluster and accepts it only when the payer is the signed-in wallet, the recipient and mint match, and the amount covers the price. Pro is active while that payment is inside 30 days. The cookie stores `paid_until`. **Restore Pro** scans the wallet again. There is no database.
+
+Signed-in free limits sit a step above anonymous. Pro is about five times the anonymous cap on search, story, liquidations, and the market strip. Narrative drafts are 60 per 10 minutes for Pro and 6 for everyone else. A signed-in limit is counted on the wallet. Everyone else is counted on IP. Pro also keeps a watchlist and saved stories in this browser, under that wallet.
+
+The desk still runs with no wallet and in sample mode. Payments use `SOLANA_CLUSTER` (`devnet` unless you set `mainnet`). RPC uses `HELIUS_API_KEY` when it is set, and the public cluster endpoint otherwise. USDC is the devnet mint on devnet and the mainnet mint on mainnet, unless `USDC_MINT` is set.
+
+Devnet check: set `SESSION_SECRET`, `PRO_TREASURY_WALLET`, and `SOLANA_CLUSTER=devnet`. Fund a wallet with devnet SOL and devnet USDC, connect it, pay, and confirm the nav shows Pro. Sign out, sign in again, and use Restore Pro if the cookie was cleared.
+
+**Data by CoinGecko.**
+
 ## Sellers
 
 A mint address in the search box is resolved with CoinGecko. When the coin has a mint, seller rows are sampled around the marked turns. If that history is not configured, or the token has no mint, the section says so and the rest of the desk still renders.
@@ -134,12 +148,17 @@ Set these on Vercel (or in `.env.local`). All of them are server-only. Do not pr
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `COINGECKO_API_KEY` | For live prices | CoinGecko Pro key. Sent as `x-cg-pro-api-key`. Analyst plan covers OHLC range and `/news`. |
-| `HELIUS_API_KEY` | For live sellers | On-chain seller history. CoinGecko still prices the rows. |
+| `HELIUS_API_KEY` | For live sellers | On-chain seller history and the cluster RPC. CoinGecko still prices the rows. |
 | `CRYPTOPANIC_API_KEY` | Optional | Extra headlines. CoinGecko news still runs without it. |
 | `CRYPTOPANIC_API_BASE` | Optional | Override the extra headline URL. |
 | `OPENAI_API_KEY` | Optional | Drafts the thread. Unset, limited, or failed calls use the template. |
 | `OPENAI_MODEL` | Optional | Model name for the draft. |
 | `MOCK_DATA` | Optional | `1` forces the sample desk even if a CoinGecko key is present. Unset or `0` uses live data when `COINGECKO_API_KEY` is set, and the sample desk when it is not. |
+| `SESSION_SECRET` | For sign-in | HMAC key for the session cookie. |
+| `PRO_TREASURY_WALLET` | For Pro | Solana address that receives Pro payments. |
+| `SOLANA_CLUSTER` | Optional | `devnet` (default) or `mainnet`. |
+| `PRO_PRICE_USDC` | Optional | USDC for 30 days of Pro. Default 5. |
+| `USDC_MINT` | Optional | Override the USDC mint. |
 
 ## What the video does
 

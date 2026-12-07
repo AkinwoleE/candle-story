@@ -58,7 +58,7 @@ export function SparkGuide({
   const [hidden, setHidden] = useState(true);
   const [off, setOff] = useState(false);
   const [step, setStep] = useState(0);
-  const [mode, setMode] = useState<"tour" | "celebrate" | "peek" | "help">("tour");
+  const [mode, setMode] = useState<"tour" | "celebrate" | "peek" | "help" | "pro">("tour");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -84,11 +84,17 @@ export function SparkGuide({
       setMode("tour");
       setStep(index >= 0 ? index : 0);
     };
+    const pro = () => {
+      setHidden(false);
+      setMode("pro");
+    };
     window.addEventListener("spark-help", open);
     window.addEventListener("spark-overlays", overlays);
+    window.addEventListener("spark-pro", pro);
     return () => {
       window.removeEventListener("spark-help", open);
       window.removeEventListener("spark-overlays", overlays);
+      window.removeEventListener("spark-pro", pro);
     };
   }, []);
 
@@ -120,10 +126,12 @@ export function SparkGuide({
   }
 
   const current = STEPS[step] ?? STEPS[0];
-  const pose: Pose = mode === "celebrate" ? "celebrate" : mode === "peek" ? "peek" : loading ? "think" : current.id === "score" && dump && severity >= 60 ? "shocked" : current.pose;
-  const edge: Edge = mode === "peek" ? "corner" : mode === "celebrate" ? "right" : current.edge;
+  const pose: Pose = mode === "celebrate" ? "celebrate" : mode === "pro" ? "point" : mode === "peek" ? "peek" : loading ? "think" : current.id === "score" && dump && severity >= 60 ? "shocked" : current.pose;
+  const edge: Edge = mode === "peek" ? "corner" : mode === "pro" || mode === "celebrate" ? "right" : current.edge;
   const text = mode === "celebrate"
     ? "Saved. Data by CoinGecko is on the file."
+    : mode === "pro"
+      ? "Go Pro is the panel under the search. Connect a Solana wallet to sign in. Pro raises your limits and keeps a watchlist in this browser."
     : mode === "peek"
       ? "Still here if you want a hint. Press ? anytime."
       : loading

@@ -1,11 +1,14 @@
 import { liquidationMapFromPrints, type LiquidationPrint } from "@/lib/analysis/markup";
-import { clientIp, LIQUIDATION_LIMIT, rateLimit, tooMany } from "@/lib/rateLimit";
+import { rateLimit, tierLimit, tooMany } from "@/lib/rateLimit";
+import { requestActor } from "@/lib/solana/actor";
 import type { Candle } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const budget = rateLimit(`liquidations:${clientIp(request)}`, LIQUIDATION_LIMIT.limit, LIQUIDATION_LIMIT.windowMs);
+  const actor = requestActor(request);
+  const cap = tierLimit("liquidations", actor.plan);
+  const budget = rateLimit(`liquidations:${actor.id}`, cap.limit, cap.windowMs);
   if (!budget.ok) return tooMany(budget.retryAfterSec);
   const body = (await request.json().catch(() => null)) as { symbol?: string; candles?: Candle[] } | null;
   const symbol = (body?.symbol ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
