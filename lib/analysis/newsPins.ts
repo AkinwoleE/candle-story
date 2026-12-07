@@ -1,4 +1,4 @@
-import type { Candle, Moment, NewsItem } from "./types";
+import type { Candle, Moment, NewsItem } from "../types";
 
 export interface NewsPin {
   time: number;

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { detectMoments } from "../lib/moments.ts";
-import { buildMarkup } from "../lib/markup.ts";
-import { buildMockStory } from "../lib/mock.ts";
-import { NO_SOLANA_SELLERS } from "../lib/narrative.ts";
-import { templatePost } from "../lib/post.ts";
+import { detectMoments } from "../lib/analysis/moments.ts";
+import { buildMarkup } from "../lib/analysis/markup.ts";
+import { buildMockStory } from "../lib/data/mock.ts";
+import { NO_SOLANA_SELLERS } from "../lib/content/narrative.ts";
+import { templatePost } from "../lib/content/post.ts";
 import { frameAt, momentFractions, totalMs } from "../lib/export/plan.ts";
 import type { Candle } from "../lib/types.ts";
 
@@ -76,7 +76,7 @@ test("BTC sample is Bitcoin, skips Solana sellers, and marks the tape", () => {
 test("mint search resolves WIF and an unknown query fails clearly", () => {
   const wif = buildMockStory({ q: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", range: "24h" }, "no-key");
   assert.equal(wif.token.symbol, "WIF");
-  assert.match(wif.notice ?? "", /COINGECKO_API_KEY/);
+  assert.match(wif.notice ?? "", /CoinGecko key/);
   assert.throws(() => buildMockStory({ q: "not-a-coin", range: "7d" }, "flag"), /BONK, WIF, POPCAT, SOL/);
 });
 

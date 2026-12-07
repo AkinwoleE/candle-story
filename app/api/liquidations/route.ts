@@ -1,9 +1,12 @@
-import { liquidationMapFromPrints, type LiquidationPrint } from "@/lib/markup";
+import { liquidationMapFromPrints, type LiquidationPrint } from "@/lib/analysis/markup";
+import { clientIp, LIQUIDATION_LIMIT, rateLimit, tooMany } from "@/lib/rateLimit";
 import type { Candle } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const budget = rateLimit(`liquidations:${clientIp(request)}`, LIQUIDATION_LIMIT.limit, LIQUIDATION_LIMIT.windowMs);
+  if (!budget.ok) return tooMany(budget.retryAfterSec);
   const body = (await request.json().catch(() => null)) as { symbol?: string; candles?: Candle[] } | null;
   const symbol = (body?.symbol ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   const candles = Array.isArray(body?.candles) ? body.candles : [];

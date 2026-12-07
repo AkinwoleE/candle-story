@@ -4,7 +4,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 const FEATURES = [
   {
     title: "Search a token",
-    copy: "Type a name, a symbol, a Solana mint, or a CoinGecko id. Pick 24 hours, 7 days, 30 days, or your own dates.",
+    copy: "Type a name, a symbol, a mint address, or a CoinGecko id. Pick 24 hours, 7 days, 30 days, or your own dates.",
     image: "/mascot/spark-point.png",
     alt: "Spark pointing at the search",
   },
@@ -16,7 +16,7 @@ const FEATURES = [
   },
   {
     title: "Meet the whale board",
-    copy: "On Solana, the largest net sellers in the hours around the move show up with a size tier and a Solscan link.",
+    copy: "When seller history is available, the largest net sellers around the move show up with a size tier.",
     image: "/mascot/spark-shocked.png",
     alt: "Spark looking surprised",
   },

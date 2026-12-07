@@ -2,7 +2,7 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { formatCompact, shortWallet } from "@/lib/format";
-import { shareGap, walletTier } from "@/lib/score";
+import { shareGap, walletTier } from "@/lib/analysis/score";
 import type { SellerRow } from "@/lib/types";
 
 function Identicon({ seed }: { seed: string }) {

@@ -1,5 +1,5 @@
-import { formatPrice } from "./format";
-import type { Candle } from "./types";
+import { formatPrice } from "../format";
+import type { Candle } from "../types";
 
 export interface OverlayToggles {
   blocks: boolean;
@@ -308,7 +308,7 @@ export function pickLiquidationMarks(bins: LiqBin[], last: number, more: boolean
 }
 
 export function liquidationLabel(source: LiquidationMap["source"], side: "above" | "below", price: number): string {
-  const prefix = source === "okx" ? "OKX " : "est. ";
+  const prefix = source === "okx" ? "exchange " : "est. ";
   const arrow = side === "above" ? "↑" : "↓";
   return `${prefix}Liq cluster ${arrow} ${formatPrice(price)}`;
 }
@@ -371,7 +371,7 @@ export function liquidationMapFromPrints(prints: LiquidationPrint[], candles: Ca
   if (!above && !below) return null;
   return {
     source: "okx",
-    note: "OKX liquidation prints that land on this window. The marks are the heaviest clusters above and below the last price.",
+    note: "Exchange liquidation prints that land on this window. The marks are the heaviest clusters above and below the last price.",
     bins: all.sort((a, b) => a.price - b.price),
     above,
     below,

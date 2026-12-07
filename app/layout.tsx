@@ -25,7 +25,7 @@ const plex = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Candle Story",
   description:
-    "The story of a token's move, told with Spark. Price, volume, Solana sellers, and headlines from around the same time. Data by CoinGecko.",
+    "The story of a token's move, told with Spark. Price, volume, sellers, and headlines from around the same time. Data by CoinGecko.",
   icons: {
     icon: [
       { url: "/logo/favicon.ico", sizes: "48x48" },

@@ -1,3 +1,4 @@
+// Internal: check fonts, hover, the modal, and Spark motion. Not part of the app.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 

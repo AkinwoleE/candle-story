@@ -45,8 +45,8 @@ export function PriceChart({ candles, moments, selectedId, focusNonce, onSelect,
         },
         rightPriceScale: { borderColor: "rgba(246,241,231,0.12)" },
         timeScale: { borderColor: "rgba(246,241,231,0.12)", timeVisible: true, secondsVisible: false },
-        handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
-        handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true },
+        handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+        handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
       });
 
       const series = chart.addSeries(lc.CandlestickSeries, {

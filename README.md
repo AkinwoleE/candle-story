@@ -1,8 +1,10 @@
 # Candle Story
 
+**Live demo → https://candle-story.vercel.app**
+
 A one-page story of a crypto move, for creators and analysts.
 
-Search a token by name, symbol, or Solana mint, pick a window (24h, 7d, 30d, or custom), and Candle Story builds the desk: the headline numbers, an interactive chart with the turns marked, the largest net sellers on Solana, headlines from around the same time, and whether the baskets moved with it. Every section copies as text or downloads as a 1080×1080 or 1200×675 card. The chart also exports as a short 16:9 or 9:16 video. One click zips the lot.
+Search a token by name, symbol, or mint address, pick a window (24h, 7d, 30d, or custom), and Candle Story builds the desk: the headline numbers, an interactive chart with the turns marked, the largest net sellers when they are available, headlines from around the same time, and whether the baskets moved with it. Every section copies as text or downloads as a 1080×1080 or 1200×675 card. The chart also exports as a short 16:9 or 9:16 video. One click zips the lot.
 
 The marketing page is `/`. The desk is `/app`.
 
@@ -14,9 +16,13 @@ Click **Build the story** and the Export card opens with a live, muted preview o
 
 The desk plays like a case file. Headline figures count up. A Dump Score or Pump Score (Ripple, Wave, Swell, Tsunami) and a rank badge summarise how violent the window was. The chart is a tape: play or scrub through the marked turns, and each moment card unlocks as you reach it. A one-shot “guess the sharpest print” sits above the chart. Sellers are a whale board with identicons and size tiers. Headlines are a clue feed. Categories are a versus heat grid plus the overlay chart. A progress strip tracks “Story n/7 uncovered”. Exporting a card or video throws a short burst of confetti. Motion follows `prefers-reduced-motion`. The score is a reading of the tape, not a forecast and not a cause.
 
-Built for the Superteam Long Tail hackathon (CoinGecko + Solana), Analytics, Data & Media track.
+Built for the Superteam Long Tail hackathon, Analytics, Data & Media track.
 
 **Data by CoinGecko.** That credit is in the app, on every card, and on every video.
+
+![Export flow](docs/export-flow.gif)
+
+Demo video: _placeholder — the owner records this on 14 Dec._
 
 ## The case file
 
@@ -85,8 +91,8 @@ Live mode calls the Pro API at `https://pro-api.coingecko.com/api/v3` with the h
 | Endpoint | What it feeds |
 | --- | --- |
 | `GET /search?query=` | Name and symbol search. A query that is already a CoinGecko id, such as `dogwifcoin`, is also loaded with `GET /coins/{id}`. |
-| `GET /coins/{id}` | Name, image, categories, ATH, and the Solana mint from `platforms.solana`. |
-| `GET /coins/solana/contract/{mint}` | Search by Solana mint address. |
+| `GET /coins/{id}` | Name, image, categories, ATH, and the on-chain mint when CoinGecko has one. |
+| `GET /coins/solana/contract/{mint}` | Search by mint address. |
 | `GET /coins/{id}/market_chart` | Price, market cap, and 24h volume for 24h / 7d / 30d, including the prior window used for the volume comparison. `precision=full` so small prices like BONK are not rounded away. |
 | `GET /coins/{id}/market_chart/range` | The same series for a custom window, extended backward by one window for the volume comparison. |
 | `GET /coins/{id}/ohlc` | Candles for the presets. `interval=hourly` on the Analyst plan, with a fallback to the market-chart closes if OHLC fails. |
@@ -99,18 +105,15 @@ The headline is computed from the series, not from the spot ticker: close versus
 
 Category lines on the overlay are the average of the normalised paths of the largest coins in that category. SOL (or BTC, when the token is SOL) is the benchmark. The write-up compares the token's move with the baskets over the same window. It does not claim a cause.
 
-## How Solana is used
+## Sellers
 
-- A mint address in the search box is resolved with CoinGecko's contract endpoint (`/coins/solana/contract/{mint}`).
-- If the coin has `platforms.solana`, that mint is sent to Helius. Native SOL uses the wrapped SOL mint.
-- Top sellers are sampled around the marked turns, not from the newest page of the whole window. For a busy mint, 100 recent swaps can cover only a few minutes. Candle Story asks Helius `getTransactionsForAddress` for the two hours either side of the largest down candle and the drawdown start (`filters.blockTime`, paged with `paginationToken` until the slice starts), then parses those signatures with the enhanced transactions API. The whale board names the slice. A sell is a swap `tokenInput` of that mint (or, if the parser has no swap event, a net outflow). Shares are of that sampled sell flow. Rows link to Solscan.
-- If `HELIUS_API_KEY` is missing, or the token has no Solana mint, that section says so and the rest of the desk still renders.
+A mint address in the search box is resolved with CoinGecko. When the coin has a mint, seller rows are sampled around the marked turns. If that history is not configured, or the token has no mint, the section says so and the rest of the desk still renders.
 
 ## News and the post
 
-Headlines come from CoinGecko `/news` and, when `CRYPTOPANIC_API_KEY` is set, CryptoPanic. The client tries `https://cryptopanic.com/api/v1/posts/`, then `/api/free/v2/posts/`, then `/api/growth/v2/posts/`. Set `CRYPTOPANIC_API_BASE` to pin one. The desk keeps headlines inside the window that sit closest to the marked turns, and it keeps the newest ones instead of the oldest eight. If the token itself has nothing in range, it widens the span, then falls back to Solana or meme-category headlines. The copy always says they were published **around the same time**. A missing CryptoPanic key is not reported as the reason the feed is empty.
+Headlines come from CoinGecko `/news`. An optional extra source can be enabled with an environment variable. The desk keeps headlines inside the window that sit closest to the marked turns, and it keeps the newest ones. If the token itself has nothing in range, it widens the span, then uses related-basket headlines. The copy always says they were published **around the same time**.
 
-The X thread is a template filled from those numbers. If `OPENAI_API_KEY` is set, the server asks `gpt-4o-mini` (or `OPENAI_MODEL`) for a JSON thread and keeps it only when every post is short and the credit is present. Otherwise the template is used. The last line is always "Data by CoinGecko."
+The thread is a template filled from those numbers. An optional model draft is used only when every post is short and the credit is present. Otherwise the template is used. The last line is always "Data by CoinGecko."
 
 ## Run it
 
@@ -122,7 +125,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). With no keys, the app serves the sample desk and says so. `npm test` checks the moment finder, the sample story, and the video timeline. `npm run build` is the production build.
 
-Sample tokens: **BTC**, **BONK**, **WIF**, **POPCAT**, **SOL**, or a Solana mint (`DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` is BONK). The desk opens on Bitcoin.
+Sample tokens: **BTC**, **BONK**, **WIF**, **POPCAT**, **SOL**, or a mint address. The desk opens on Bitcoin.
 
 ## Environment variables
 
@@ -131,11 +134,11 @@ Set these on Vercel (or in `.env.local`). All of them are server-only. Do not pr
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `COINGECKO_API_KEY` | For live prices | CoinGecko Pro key. Sent as `x-cg-pro-api-key`. Analyst plan covers OHLC range and `/news`. |
-| `HELIUS_API_KEY` | For live sellers | Helius key. Query param on the enhanced transactions API. |
-| `CRYPTOPANIC_API_KEY` | Optional | CryptoPanic `auth_token`. CoinGecko news still runs without it. |
-| `CRYPTOPANIC_API_BASE` | Optional | Override the CryptoPanic posts URL. |
-| `OPENAI_API_KEY` | Optional | Drafts the thread. Unset uses the template. |
-| `OPENAI_MODEL` | Optional | Defaults to `gpt-4o-mini`. |
+| `HELIUS_API_KEY` | For live sellers | On-chain seller history. CoinGecko still prices the rows. |
+| `CRYPTOPANIC_API_KEY` | Optional | Extra headlines. CoinGecko news still runs without it. |
+| `CRYPTOPANIC_API_BASE` | Optional | Override the extra headline URL. |
+| `OPENAI_API_KEY` | Optional | Drafts the thread. Unset, limited, or failed calls use the template. |
+| `OPENAI_MODEL` | Optional | Model name for the draft. |
 | `MOCK_DATA` | Optional | `1` forces the sample desk even if a CoinGecko key is present. Unset or `0` uses live data when `COINGECKO_API_KEY` is set, and the sample desk when it is not. |
 
 ## What the video does

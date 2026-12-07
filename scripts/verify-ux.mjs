@@ -1,3 +1,4 @@
+// Internal: check the pro desk overlays in a browser. Not part of the app.
 import { chromium } from "playwright";
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });

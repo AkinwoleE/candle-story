@@ -5,8 +5,8 @@ import { useReducedMotion } from "framer-motion";
 import { frameAt, momentFractions, totalMs } from "@/lib/export/plan";
 import { loadBrandLogo } from "@/lib/export/canvas";
 import { drawFrame, videoSize, type Aspect } from "@/lib/export/video";
-import { matchNewsToDumps } from "@/lib/newsPins";
-import { buildMarkup, type ChartMarkup, type OverlayToggles } from "@/lib/markup";
+import { matchNewsToDumps } from "@/lib/analysis/newsPins";
+import { buildMarkup, type ChartMarkup, type OverlayToggles } from "@/lib/analysis/markup";
 import type { Story } from "@/lib/types";
 
 export function usePreviewAspect(): Aspect {

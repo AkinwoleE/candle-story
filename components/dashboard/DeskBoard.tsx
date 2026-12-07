@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react";
 import { Actions } from "@/components/Actions";
-import { OverlayChart } from "@/components/OverlayChart";
-import { ProChart } from "@/components/ProChart";
-import type { ChartMarkup, OverlayToggles } from "@/lib/markup";
+import { OverlayChart } from "@/components/chart/OverlayChart";
+import { ProChart } from "@/components/chart/ProChart";
+import type { ChartMarkup, OverlayToggles } from "@/lib/analysis/markup";
 import { ClueFeed } from "@/components/play/ClueFeed";
 import { CountUp } from "@/components/play/CountUp";
 import { GuessTrigger } from "@/components/play/GuessTrigger";
@@ -16,7 +16,7 @@ import { WhaleBoard } from "@/components/play/WhaleBoard";
 import { StoryPreview, usePreviewAspect } from "@/components/StoryPreview";
 import { CardDeck } from "@/components/dashboard/CardDeck";
 import { formatCompact, formatMultiple, formatPct, formatPrice } from "@/lib/format";
-import type { MoveScore } from "@/lib/score";
+import type { MoveScore } from "@/lib/analysis/score";
 import type { Aspect } from "@/lib/export/video";
 import type { Story } from "@/lib/types";
 
@@ -67,6 +67,7 @@ export function DeskBoard(props: {
               id: "chart",
               title: "The path",
               span: "full",
+              lift: false,
               preview: (
                 <ProChart
                   candles={story.candles}
@@ -196,7 +197,7 @@ export function DeskBoard(props: {
               id: "credit",
               title: "Data by CoinGecko",
               preview: <p className="text-muted">Prices, categories, and the CoinGecko credit stay on the page and on every export.</p>,
-              detail: <p className="text-muted">Data by CoinGecko. Solana seller rows, when live, come from Helius. Headlines are context from around the same time. Liquidation marks are estimated unless a perp print lands on this window.</p>,
+              detail: <p className="text-muted">Data by CoinGecko. Seller rows appear when an on-chain mint is available. Headlines are context from around the same time. Liquidation marks are estimated unless an exchange print lands on this window.</p>,
             },
           ]}
         />
@@ -322,7 +323,7 @@ function Sellers({ story, onExported }: { story: Story; onExported: () => void }
     <div>
       <p className="text-sm text-muted">
         {story.sellers.rows.length
-          ? `${story.sellers.reason ?? ""} ${story.token.chain === "solana" ? "Wallets link to Solscan." : ""} The arrow is the gap to the leader.`
+          ? `${story.sellers.reason ?? ""} The arrow is the gap to the leader.`
           : story.sellers.reason}
       </p>
       {story.sellers.rows.length ? <WhaleBoard rows={story.sellers.rows} /> : null}

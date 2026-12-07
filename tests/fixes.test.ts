@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { rankCategories } from "../lib/categories.ts";
-import { looksLikeCoinId } from "../lib/coingecko.ts";
-import { sellerSlices } from "../lib/helius.ts";
-import { describeMove } from "../lib/narrative.ts";
-import { pickHeadlines, widerShouldYield } from "../lib/news.ts";
+import { rankCategories } from "../lib/analysis/categories.ts";
+import { looksLikeCoinId } from "../lib/data/coingecko.ts";
+import { sellerSlices } from "../lib/data/helius.ts";
+import { describeMove } from "../lib/content/narrative.ts";
+import { pickHeadlines, widerShouldYield } from "../lib/data/news.ts";
 import type { NewsItem } from "../lib/types.ts";
 
 function item(title: string, publishedAt: number, placement: NewsItem["placement"]): NewsItem {

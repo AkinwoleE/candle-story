@@ -23,7 +23,7 @@ const STEPS: Step[] = [
   { id: "news", pose: "peek", edge: "right", text: "News cards sit on the big drops. Each one is a headline published around that same time. It is not a cause." },
   { id: "whales", pose: "point", edge: "left", text: "The whale board ranks wallets that sold the most in the sampled hours. Tiers follow their share of that sell flow." },
   { id: "clues", pose: "think", edge: "right", text: "Clues are headlines from around the same time. They sit beside the move. They are not a cause." },
-  { id: "moved", pose: "point", edge: "bottom", text: "What moved with it compares the token with its baskets and SOL, so you can see a solo move or a sector move." },
+  { id: "moved", pose: "point", edge: "bottom", text: "What moved with it compares the token with its baskets and a benchmark, so you can see a solo move or a sector move." },
   { id: "export", pose: "celebrate", edge: "corner", text: "Export saves cards and a video. Data by CoinGecko stays on every file." },
 ];
 

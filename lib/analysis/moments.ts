@@ -1,4 +1,4 @@
-import type { Candle, Moment, MomentKind } from "./types";
+import type { Candle, Moment, MomentKind } from "../types";
 
 function median(values: number[]): number {
   if (!values.length) return 0;

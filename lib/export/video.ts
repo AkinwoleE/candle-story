@@ -1,9 +1,9 @@
 import { formatCompact, formatPct, formatPrice, formatStamp } from "../format";
-import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "../markup";
+import { buildMarkup, PRO_VIEW, type ChartMarkup, type OverlayToggles } from "../analysis/markup";
 import type { Candle, Story } from "../types";
 import { BG, DOWN, FAINT, GOLD, INK, MUTED, UP, drawBrandMark, fillBackground, font, footer, loadBrandLogo, readFonts, roundRect, wrap, type BrandFonts } from "./canvas";
 import { paintMarkup, paintNewsCards } from "./overlays";
-import { matchNewsToDumps } from "../newsPins";
+import { matchNewsToDumps } from "../analysis/newsPins";
 import { frameAt, momentFractions, totalMs, type FrameState } from "./plan";
 
 export interface FrameView {

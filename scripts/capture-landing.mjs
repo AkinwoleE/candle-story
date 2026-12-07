@@ -1,3 +1,4 @@
+// Internal: screenshot the landing page and dashboard for docs. Not part of the app.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spreadLabelYs, wrapTitle } from "../lib/export/overlays.ts";
-import { analystNotes, detectLevels, detectOrderBlocks, estimateLiquidations, liquidationLabel, liquidationMapFromPrints, pickLiquidationMarks } from "../lib/markup.ts";
+import { analystNotes, detectLevels, detectOrderBlocks, estimateLiquidations, liquidationLabel, liquidationMapFromPrints, pickLiquidationMarks } from "../lib/analysis/markup.ts";
 import type { Candle } from "../lib/types.ts";
 
 function bar(index: number, open: number, high: number, low: number, close: number, volume = 100): Candle {
@@ -119,7 +119,7 @@ test("liquidation marks keep the strongest cluster each side, and a near-tie", (
   assert.equal(extra.filter((mark) => mark.side === "above").length, 3);
   assert.equal(extra.filter((mark) => mark.side === "below").length, 2);
   assert.equal(liquidationLabel("estimated", "above", 113724), "est. Liq cluster ↑ $113,724");
-  assert.equal(liquidationLabel("okx", "below", 93312), "OKX Liq cluster ↓ $93,312");
+  assert.equal(liquidationLabel("okx", "below", 93312), "exchange Liq cluster ↓ $93,312");
 });
 
 test("export news titles wrap on words and ellipsize the second line", () => {

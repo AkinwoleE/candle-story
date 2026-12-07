@@ -1,8 +1,8 @@
-import { hasCoinGeckoKey, searchCoins, getCoin, getCoinByMint, looksLikeCoinId, solanaMintOf, CoinGeckoError } from "./coingecko";
-import { buildMockStory, mockSearch } from "./mock";
-import { buildLiveStory } from "./live";
-import { isPreset } from "./range";
-import type { SearchHit, Story, StoryQuery } from "./types";
+import { CoinGeckoError, getCoin, getCoinByMint, hasCoinGeckoKey, looksLikeCoinId, searchCoins, solanaMintOf } from "../data/coingecko";
+import { buildLiveStory } from "../data/live";
+import { buildMockStory, mockSearch } from "../data/mock";
+import { isPreset } from "../range";
+import type { SearchHit, Story, StoryQuery } from "../types";
 
 const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -17,7 +17,7 @@ export function parseStoryQuery(url: URL): StoryQuery {
   const rangeRaw = url.searchParams.get("range") ?? "7d";
   if (!isPreset(rangeRaw)) throw new Error("Range must be 24h, 7d, 30d, or custom.");
   const q = (url.searchParams.get("q") ?? url.searchParams.get("id") ?? "bitcoin").trim();
-  if (!q || q.length > 120) throw new Error("Enter a token name, symbol, or Solana mint.");
+  if (!q || q.length > 120) throw new Error("Enter a token name, symbol, or mint address.");
   return {
     q,
     id: url.searchParams.get("id"),
@@ -27,10 +27,10 @@ export function parseStoryQuery(url: URL): StoryQuery {
   };
 }
 
-export async function buildStory(input: StoryQuery): Promise<Story> {
+export async function buildStory(input: StoryQuery, ip = "local"): Promise<Story> {
   const reason = mockReason();
   if (reason) return buildMockStory(input, reason);
-  return buildLiveStory(input);
+  return buildLiveStory(input, ip);
 }
 
 export async function searchTokens(query: string): Promise<SearchHit[]> {
