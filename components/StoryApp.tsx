@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import JSZip from "jszip";
+import { AccountBar } from "@/components/account/AccountBar";
+import { AccountProvider } from "@/components/account/AccountProvider";
+import { ProPanel } from "@/components/account/ProPanel";
 import { MarketStrip } from "@/components/dashboard/MarketStrip";
 import { SparkGuide } from "@/components/spark/SparkGuide";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -71,17 +74,19 @@ export function StoryApp() {
     setBurst((count) => count + 1);
   }
 
-  async function loadStory(next?: { q?: string; id?: string | null; range?: RangePreset }) {
+  async function loadStory(next?: { q?: string; id?: string | null; range?: RangePreset; from?: string; to?: string }) {
     const q = (next?.q ?? query).trim();
     const id = next && "id" in next ? next.id : pickedId;
     const preset = next?.range ?? range;
+    const start = next?.from ?? from;
+    const end = next?.to ?? to;
     setLoading(true);
     setError(null);
     const params = new URLSearchParams({ q, range: preset });
     if (id) params.set("id", id);
     if (preset === "custom") {
-      if (from) params.set("from", `${from}T00:00:00.000Z`);
-      if (to) params.set("to", `${to}T23:59:59.000Z`);
+      if (start) params.set("from", `${start}T00:00:00.000Z`);
+      if (end) params.set("to", `${end}T23:59:59.000Z`);
     }
     try {
       const response = await fetch(`/api/story?${params.toString()}`);
@@ -99,6 +104,16 @@ export function StoryApp() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (localStorage.getItem("candle-spark-pro") === "1") return;
+    if (localStorage.getItem("candle-spark-tour") !== "done" && localStorage.getItem("candle-spark-off") !== "1") return;
+    const timer = window.setTimeout(() => {
+      window.dispatchEvent(new Event("spark-pro"));
+      localStorage.setItem("candle-spark-pro", "1");
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     void loadStory({ q: "BTC", id: "bitcoin", range: "7d" });
@@ -202,6 +217,7 @@ export function StoryApp() {
 
   return (
     <MotionConfig reducedMotion="user">
+    <AccountProvider>
     <div className="mx-auto min-h-screen max-w-[1500px] px-3 py-3 sm:px-6">
       <Confetti burst={burst} />
       <header className="pill-nav flex shrink-0 items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
@@ -211,6 +227,22 @@ export function StoryApp() {
         </Link>
         <p className="hidden font-mono text-[11px] tracking-[0.18em] text-faint uppercase sm:block">Data by CoinGecko</p>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <AccountBar
+            token={story ? { id: story.token.id, symbol: story.token.symbol, name: story.token.name } : null}
+            range={range}
+            from={from}
+            to={to}
+            onOpen={(item) => {
+              setQuery(item.symbol);
+              setPickedId(item.id);
+              setRange(item.range);
+              if (item.from) setFrom(item.from);
+              if (item.to) setTo(item.to);
+              setOpenHits(false);
+              setPreviewKey((value) => value + 1);
+              void loadStory({ q: item.symbol, id: item.id, range: item.range, from: item.from, to: item.to });
+            }}
+          />
           <button type="button" className="btn h-9 w-9 shrink-0 px-0! sm:h-auto sm:w-auto sm:px-[0.85rem]!" aria-label="Ask Spark for help" onClick={() => window.dispatchEvent(new Event("spark-help"))}>
             ?
           </button>
@@ -312,6 +344,8 @@ export function StoryApp() {
         ) : null}
       </form>
 
+      <ProPanel />
+
       {story?.notice ? (
         <p className="mt-4 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-gold">{story.notice}</p>
       ) : null}
@@ -345,6 +379,7 @@ export function StoryApp() {
         </div>
       ) : null}
     </div>
+    </AccountProvider>
     </MotionConfig>
   );
 }

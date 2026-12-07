@@ -149,7 +149,7 @@ function pearson(a: number[], b: number[]): number | null {
   return num / Math.sqrt(da * db);
 }
 
-async function maybeOpenAI(story: Story, ip: string): Promise<Story["post"]> {
+async function maybeOpenAI(story: Story, actor = "local", draftLimit = OPENAI_LIMIT.limit): Promise<Story["post"]> {
   const fallback = templatePost(story);
   const key = process.env.OPENAI_API_KEY;
   if (!key) return { engine: "template", ...fallback };
@@ -178,7 +178,7 @@ async function maybeOpenAI(story: Story, ip: string): Promise<Story["post"]> {
   };
   try {
     return await cached(cacheKey, OPENAI_CACHE_TTL, async () => {
-      const budget = rateLimit(`openai:${ip}`, OPENAI_LIMIT.limit, OPENAI_LIMIT.windowMs);
+      const budget = rateLimit(`openai:${actor}`, draftLimit, OPENAI_LIMIT.windowMs);
       if (!budget.ok) throw new Error("limited");
       const drafted = await draftWithModel(key, facts);
       if (!drafted) throw new Error("template");
@@ -229,7 +229,7 @@ async function draftWithModel(key: string, facts: unknown): Promise<Story["post"
   }
 }
 
-export async function buildLiveStory(input: StoryQuery, ip = "local"): Promise<Story> {
+export async function buildLiveStory(input: StoryQuery, actor = "local", draftLimit = OPENAI_LIMIT.limit): Promise<Story> {
   const coin = await resolveCoin(input);
   const preset = input.range;
   const { from, to } = resolveWindow(preset, input.from, input.to, Date.now());
@@ -378,7 +378,7 @@ export async function buildLiveStory(input: StoryQuery, ip = "local"): Promise<S
     blurbs: { headline: "", chart: "", sellers: "", news: "", moved: "" },
   };
 
-  story.post = await maybeOpenAI(story, ip);
+  story.post = await maybeOpenAI(story, actor, draftLimit);
   story.blurbs = {
     headline: headlineBlurb(story),
     chart: chartBlurb(story),

@@ -1,10 +1,13 @@
 import { searchTokens } from "@/lib/content/story";
-import { clientIp, rateLimit, SEARCH_LIMIT, tooMany } from "@/lib/rateLimit";
+import { rateLimit, tierLimit, tooMany } from "@/lib/rateLimit";
+import { requestActor } from "@/lib/solana/actor";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const budget = rateLimit(`search:${clientIp(request)}`, SEARCH_LIMIT.limit, SEARCH_LIMIT.windowMs);
+  const actor = requestActor(request);
+  const cap = tierLimit("search", actor.plan);
+  const budget = rateLimit(`search:${actor.id}`, cap.limit, cap.windowMs);
   if (!budget.ok) return tooMany(budget.retryAfterSec);
   try {
     const q = new URL(request.url).searchParams.get("q") ?? "";

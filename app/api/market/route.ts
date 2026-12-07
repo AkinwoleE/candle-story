@@ -1,10 +1,13 @@
 import { loadMarketOverview } from "@/lib/data/market";
-import { clientIp, MARKET_LIMIT, rateLimit, tooMany } from "@/lib/rateLimit";
+import { rateLimit, tierLimit, tooMany } from "@/lib/rateLimit";
+import { requestActor } from "@/lib/solana/actor";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const budget = rateLimit(`market:${clientIp(request)}`, MARKET_LIMIT.limit, MARKET_LIMIT.windowMs);
+  const actor = requestActor(request);
+  const cap = tierLimit("market", actor.plan);
+  const budget = rateLimit(`market:${actor.id}`, cap.limit, cap.windowMs);
   if (!budget.ok) return tooMany(budget.retryAfterSec);
   try {
     return Response.json(await loadMarketOverview());

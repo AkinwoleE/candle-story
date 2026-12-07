@@ -1,6 +1,7 @@
 import { CoinGeckoError, getCoin, getCoinByMint, hasCoinGeckoKey, looksLikeCoinId, searchCoins, solanaMintOf } from "../data/coingecko";
 import { buildLiveStory } from "../data/live";
 import { buildMockStory, mockSearch } from "../data/mock";
+import { OPENAI_LIMIT } from "../rateLimit";
 import { isPreset } from "../range";
 import type { SearchHit, Story, StoryQuery } from "../types";
 
@@ -27,10 +28,10 @@ export function parseStoryQuery(url: URL): StoryQuery {
   };
 }
 
-export async function buildStory(input: StoryQuery, ip = "local"): Promise<Story> {
+export async function buildStory(input: StoryQuery, actor = "local", draftLimit = OPENAI_LIMIT.limit): Promise<Story> {
   const reason = mockReason();
   if (reason) return buildMockStory(input, reason);
-  return buildLiveStory(input, ip);
+  return buildLiveStory(input, actor, draftLimit);
 }
 
 export async function searchTokens(query: string): Promise<SearchHit[]> {
