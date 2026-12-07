@@ -49,6 +49,8 @@ export const SEARCH_LIMIT = { limit: 60, windowMs: 60_000 };
 export const STORY_LIMIT = { limit: 24, windowMs: 60_000 };
 /** The chart asks once per story, with room for a couple of repeats. */
 export const LIQUIDATION_LIMIT = { limit: 30, windowMs: 60_000 };
+/** The market strip loads once per desk visit. */
+export const MARKET_LIMIT = { limit: 30, windowMs: 60_000 };
 /** Narrative drafts are optional. Over this, the template is used instead. */
 export const OPENAI_LIMIT = { limit: 6, windowMs: 10 * 60_000 };
 export const OPENAI_CACHE_TTL = 15 * 60_000;

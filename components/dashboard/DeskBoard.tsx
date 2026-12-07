@@ -67,6 +67,7 @@ export function DeskBoard(props: {
               id: "chart",
               title: "The path",
               span: "full",
+              lift: false,
               preview: (
                 <ProChart
                   candles={story.candles}

@@ -4,12 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import JSZip from "jszip";
-import { CardDeck } from "@/components/dashboard/CardDeck";
+import { MarketStrip } from "@/components/dashboard/MarketStrip";
 import { SparkGuide } from "@/components/spark/SparkGuide";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Actions } from "@/components/Actions";
-import { OverlayChart } from "@/components/chart/OverlayChart";
-import { PriceChart } from "@/components/chart/PriceChart";
 import { ClueFeed } from "@/components/play/ClueFeed";
 import { Confetti } from "@/components/play/Confetti";
 import { CountUp } from "@/components/play/CountUp";
@@ -220,6 +217,16 @@ export function StoryApp() {
           <ThemeToggle />
         </div>
       </header>
+
+      <MarketStrip
+        onOpen={(coin) => {
+          setQuery(coin.symbol);
+          setPickedId(coin.id);
+          setOpenHits(false);
+          setPreviewKey((value) => value + 1);
+          void loadStory({ q: coin.symbol, id: coin.id });
+        }}
+      />
 
       <form
         className="z-20 mt-3 shrink-0 rounded-3xl border border-line bg-bg/90 px-4 py-3 backdrop-blur"

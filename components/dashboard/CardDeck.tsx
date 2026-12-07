@@ -8,6 +8,8 @@ export interface DeckCard {
   id: string;
   title: string;
   span?: "full";
+  /** The chart card stays still. Other cards still scale on hover. */
+  lift?: boolean;
   preview: ReactNode;
   detail: ReactNode;
 }
@@ -74,7 +76,7 @@ export function CardDeck({
     <div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => {
-          const lifted = hovered === card.id && !reduce;
+          const lifted = card.lift !== false && hovered === card.id && !reduce;
           return (
             <motion.article
               key={card.id}

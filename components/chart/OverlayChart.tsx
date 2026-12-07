@@ -37,8 +37,8 @@ export function OverlayChart({ points, benchmark, categories }: Props) {
         crosshair: { mode: lc.CrosshairMode.Normal },
         rightPriceScale: { borderColor: "rgba(246,241,231,0.12)" },
         timeScale: { borderColor: "rgba(246,241,231,0.12)", timeVisible: true, secondsVisible: false },
-        handleScroll: true,
-        handleScale: true,
+        handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+        handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
       });
       const percent = {
         type: "custom" as const,
