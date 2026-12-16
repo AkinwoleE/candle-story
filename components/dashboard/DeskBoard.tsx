@@ -7,7 +7,6 @@ import { ProChart } from "@/components/chart/ProChart";
 import type { ChartMarkup, OverlayToggles } from "@/lib/analysis/markup";
 import { ClueFeed } from "@/components/play/ClueFeed";
 import { CountUp } from "@/components/play/CountUp";
-import { GuessTrigger } from "@/components/play/GuessTrigger";
 import { HeatGrid } from "@/components/play/HeatGrid";
 import { ScoreGauge } from "@/components/play/ScoreGauge";
 import { StoryProgress } from "@/components/play/StoryProgress";
@@ -57,8 +56,7 @@ export function DeskBoard(props: {
 
   return (
     <main className="mt-3 pb-28">
-      <StoryProgress seen={seen} badges={badges} />
-      <div className="mt-3">
+      <div>
         <CardDeck
           focusId="export"
           focusToken={previewKey}
@@ -80,7 +78,7 @@ export function DeskBoard(props: {
                   onToggles={onToggles}
                   onMarkup={onMarkup}
                   news={newsContext(story)}
-                  heightClass="h-[300px] w-full xl:h-[340px]"
+                  heightClass="h-[min(58vh,620px)] min-h-[380px] w-full"
                 />
               ),
               detail: (
@@ -202,6 +200,9 @@ export function DeskBoard(props: {
           ]}
         />
       </div>
+      <div className="mt-3">
+        <StoryProgress seen={seen} badges={badges} />
+      </div>
     </main>
   );
 }
@@ -287,7 +288,6 @@ function ChartDetail(props: {
         <button type="button" className="cta" onClick={() => onVideo(aspect)}>Save {aspect}</button>
         <button type="button" className="btn" onClick={() => onVideo(other)}>Save {other}</button>
       </div>
-      <GuessTrigger moments={story.moments} />
       <ProChart
         candles={story.candles}
         moments={story.moments}
@@ -299,7 +299,7 @@ function ChartDetail(props: {
         onToggles={onToggles}
         onMarkup={onMarkup}
         news={newsContext(story)}
-        heightClass="h-[420px] w-full"
+        heightClass="h-[min(70vh,760px)] min-h-[420px] w-full"
       />
       <Timeline
         moments={story.moments}
@@ -312,7 +312,11 @@ function ChartDetail(props: {
         }}
         onPick={openTurn}
       />
-      {selected && unlocked.has(selected.id) ? <p className="mt-2 text-sm text-muted">{selected.title}. {selected.detail}</p> : null}
+      <details className="mt-3">
+        <summary className="cursor-pointer font-mono text-[11px] tracking-widest text-muted uppercase">Read the story</summary>
+        {selected && unlocked.has(selected.id) ? <p className="mt-2 text-sm text-muted">{selected.title}. {selected.detail}</p> : <p className="mt-2 text-sm text-muted">Open a turn on the tape to read that moment.</p>}
+        <p className="mt-2 text-sm text-muted">{story.blurbs.chart}</p>
+      </details>
       <Actions story={story} kind="chart" blurb={story.blurbs.chart} onExported={onExported} />
     </div>
   );

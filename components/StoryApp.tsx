@@ -13,7 +13,6 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { ClueFeed } from "@/components/play/ClueFeed";
 import { Confetti } from "@/components/play/Confetti";
 import { CountUp } from "@/components/play/CountUp";
-import { GuessTrigger } from "@/components/play/GuessTrigger";
 import { HeatGrid } from "@/components/play/HeatGrid";
 import { ScoreGauge } from "@/components/play/ScoreGauge";
 import { DeskBoard } from "@/components/dashboard/DeskBoard";
