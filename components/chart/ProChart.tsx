@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { candlePriceFormat, formatPrice, formatStamp } from "@/lib/format";
+import { candlePriceFormat, formatCompact, formatPrice, formatStamp } from "@/lib/format";
 import {
   buildMarkup,
   CLEAN_VIEW,
@@ -16,12 +16,12 @@ import { matchNewsToDumps } from "@/lib/analysis/newsPins";
 import type { Candle, Moment, NewsItem } from "@/lib/types";
 
 const TOGGLES: { key: keyof OverlayToggles; label: string }[] = [
-  { key: "blocks", label: "Order blocks" },
-  { key: "resistance", label: "Resistance" },
-  { key: "support", label: "Support" },
-  { key: "liquidations", label: "Liquidation levels" },
-  { key: "news", label: "News" },
-  { key: "moves", label: "Big moves" },
+  { key: "blocks", label: "Price boxes" },
+  { key: "resistance", label: "Ceiling" },
+  { key: "support", label: "Floor" },
+  { key: "liquidations", label: "Forced exits" },
+  { key: "news", label: "Headlines" },
+  { key: "moves", label: "Turns" },
   { key: "volume", label: "Volume" },
 ];
 
@@ -50,8 +50,11 @@ export function ProChart({
   news?: { items: NewsItem[]; name: string; categories: string[]; windowMs: number };
   heightClass?: string;
 }) {
+  const frameRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
+  const [full, setFull] = useState(false);
+  const [bar, setBar] = useState<{ open: number; high: number; low: number; close: number; volume: number } | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const [feed, setFeed] = useState<LiquidationMap | null>(null);
@@ -123,10 +126,15 @@ export function ProChart({
           vertLines: { color: "rgba(246,241,231,0.05)" },
           horzLines: { color: "rgba(246,241,231,0.05)" },
         },
+        crosshair: {
+          mode: lc.CrosshairMode.Normal,
+          vertLine: { color: "rgba(228,177,90,0.75)", labelBackgroundColor: "#1c1a17" },
+          horzLine: { color: "rgba(228,177,90,0.75)", labelBackgroundColor: "#1c1a17" },
+        },
         rightPriceScale: { borderColor: "rgba(246,241,231,0.12)" },
         timeScale: { borderColor: "rgba(246,241,231,0.12)", timeVisible: true, secondsVisible: false },
-        handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-        handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
+        handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+        handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true },
       });
       const series = chart.addSeries(lc.CandlestickSeries, {
         upColor: "#1fbf8f",
@@ -252,6 +260,12 @@ export function ProChart({
       observer.observe(host);
       chart.timeScale().fitContent();
       const gap = Math.max(60, (candles[candles.length - 1].time - candles[0].time) / candles.length);
+      const byTime = new Map(candles.map((candle) => [candle.time, candle]));
+      chart.subscribeCrosshairMove((param) => {
+        const time = typeof param.time === "number" ? param.time : null;
+        const candle = time == null ? undefined : byTime.get(time);
+        setBar(candle ? { open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume } : null);
+      });
       chart.subscribeClick((param) => {
         if (param.time == null || typeof param.time !== "number") return;
         let best: Moment | null = null;
@@ -289,12 +303,45 @@ export function ProChart({
     host.__chart.chart.timeScale().setVisibleRange({ from: moment.time - pad, to: moment.time + pad });
   }, [focusNonce, moments, selectedId]);
 
+  useEffect(() => {
+    const sync = () => setFull(document.fullscreenElement === frameRef.current);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFull(false);
+    };
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  async function toggleFull() {
+    const node = frameRef.current;
+    if (!node) return;
+    const active = document.fullscreenElement === node || full;
+    if (active) {
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+      setFull(false);
+      return;
+    }
+    try {
+      if (document.fullscreenEnabled && node.requestFullscreen) {
+        await node.requestFullscreen();
+      } else {
+        setFull(true);
+      }
+    } catch {
+      setFull(true);
+    }
+  }
+
   const liqMarks = toggles.liquidations
     ? pickLiquidationMarks(markup.liquidations.bins, candles[candles.length - 1]?.close ?? 0, toggles.moreLiquidations)
     : [];
 
   return (
-    <div data-keep>
+    <div ref={frameRef} data-keep className={full ? "fixed inset-0 z-[90] flex flex-col overflow-auto bg-bg p-3" : ""}>
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         {TOGGLES.map((item) => (
           <button
@@ -314,26 +361,36 @@ export function ProChart({
             className={`rounded-full px-2.5 py-1 text-[11px] ${toggles.moreLiquidations ? "bg-gold text-bg" : "border border-line text-muted"}`}
             onClick={() => onToggles({ ...toggles, moreLiquidations: !toggles.moreLiquidations })}
           >
-            More levels
+            Extra lines
           </button>
         ) : null}
         <button type="button" className="rounded-full border border-line px-2.5 py-1 text-[11px] text-ink" onClick={() => onToggles({ ...PRO_VIEW, moreLiquidations: toggles.moreLiquidations })}>
-          Pro view
+          All marks
         </button>
         <button type="button" className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted" onClick={() => onToggles(CLEAN_VIEW)}>
-          Clean
+          Bare
         </button>
         <button type="button" className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted" onClick={() => window.dispatchEvent(new Event("spark-overlays"))}>
-          Explain
+          Help
+        </button>
+        <button type="button" className="rounded-full bg-ink px-3 py-1 text-[11px] font-medium text-bg" onClick={() => void toggleFull()}>
+          {full ? "Exit full screen" : "Full screen"}
         </button>
       </div>
-      <div className="relative overflow-hidden">
-        <div ref={hostRef} className={heightClass} role="img" aria-label="Annotated price chart with order blocks, levels, and liquidation marks" />
+      {bar ? (
+        <p className="mb-1 font-mono text-[11px] text-ink" data-ohlc>
+          O {formatPrice(bar.open)} · H {formatPrice(bar.high)} · L {formatPrice(bar.low)} · C {formatPrice(bar.close)} · Vol {formatCompact(bar.volume)}
+        </p>
+      ) : (
+        <p className="mb-1 font-mono text-[11px] text-faint">Hover or tap a candle for open, high, low, close, and volume.</p>
+      )}
+      <div className={full ? "relative min-h-0 flex-1" : "relative overflow-hidden"}>
+        <div ref={hostRef} className={full ? "h-full min-h-[70vh] w-full" : heightClass} role="img" aria-label="Price chart. Scroll to zoom, drag to move." />
         <canvas ref={overlayRef} className="pointer-events-none absolute inset-0" />
         {toggles.news ? <NewsCards pins={pins} spots={spots} stage={stage} openPin={openPin} setOpenPin={setOpenPin} /> : null}
         <button
           type="button"
-          className="absolute top-2 left-2 z-10 rounded-full border border-line bg-bg/80 px-3 py-1 font-mono text-[11px] tracking-wide text-muted uppercase hover:text-ink"
+          className="absolute top-2 left-2 z-10 rounded-full border border-line bg-bg/90 px-3 py-1 font-mono text-[11px] tracking-wide text-ink uppercase"
           onClick={() => {
             const host = hostRef.current as HTMLDivElement & { __chart?: { chart: { timeScale: () => { fitContent: () => void } } } };
             host?.__chart?.chart.timeScale().fitContent();
@@ -342,16 +399,18 @@ export function ProChart({
           Reset zoom
         </button>
       </div>
+      <details className="mt-2">
+        <summary className="cursor-pointer font-mono text-[11px] tracking-widest text-muted uppercase">Read the story</summary>
       <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-muted" data-level-labels>
         {toggles.blocks
           ? markup.blocks.map((block) => (
               <li key={`${block.side}-${block.time}`} data-level="order-block">
-                {block.side === "bull" ? "Bullish" : "Bearish"} order block {formatPrice(block.low)}–{formatPrice(block.high)}
+                {block.side === "bull" ? "Buyers' box" : "Sellers' box"} {formatPrice(block.low)}–{formatPrice(block.high)}
               </li>
             ))
           : null}
-        {toggles.resistance && markup.resistance ? <li data-level="resistance">Resistance {formatPrice(markup.resistance.price)}</li> : null}
-        {toggles.support && markup.support ? <li data-level="support">Support {formatPrice(markup.support.price)}</li> : null}
+        {toggles.resistance && markup.resistance ? <li data-level="resistance">Ceiling {formatPrice(markup.resistance.price)}</li> : null}
+        {toggles.support && markup.support ? <li data-level="support">Floor {formatPrice(markup.support.price)}</li> : null}
         {liqMarks.map((mark) => (
           <li key={`${mark.side}-${mark.price}`} data-level="liquidation">
             {liquidationLabel(markup.liquidations.source, mark.side, mark.price)}
@@ -362,6 +421,7 @@ export function ProChart({
         {markup.notes}
       </p>
       {toggles.liquidations ? <p className="mt-1 text-[11px] text-faint">{markup.liquidations.note}</p> : null}
+      </details>
     </div>
   );
 }
