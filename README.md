@@ -2,6 +2,10 @@
 
 **Live demo → https://candle-story.vercel.app**
 
+**Demo video (2:26) → https://candle-story-assets.vercel.app/demo/**
+
+[![Demo video (2:26)](https://candle-story-assets.vercel.app/demo/poster.png)](https://candle-story-assets.vercel.app/demo/)
+
 A one-page story of a crypto move, for creators and analysts.
 
 Search a token by name, symbol, or mint address, pick a window (24h, 7d, 30d, or custom), and Candle Story builds the desk: the headline numbers, an interactive chart with the turns marked, the largest net sellers when they are available, headlines from around the same time, and whether the baskets moved with it. Every section copies as text or downloads as a 1080×1080 or 1200×675 card. The chart also exports as a short 16:9 or 9:16 video. One click zips the lot.
@@ -21,8 +25,6 @@ Built for the Superteam Long Tail hackathon, Analytics, Data & Media track.
 **Data by CoinGecko.** That credit is in the app, on every card, and on every video.
 
 ![Export flow](docs/export-flow.gif)
-
-Demo video: _placeholder — the owner records this on 14 Dec._
 
 ## The case file
 
